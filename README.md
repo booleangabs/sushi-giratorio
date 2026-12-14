@@ -167,16 +167,27 @@ appId: 'com.sushigiratorio.app'
 
 Change it if you intend to maintain a separate application identity or build variant.
 
-## 🎨 Artwork and assets
+## 🎨 Third-party assets and credits
 
-The project uses pixel-art resources, including artwork from:
+This project incorporates artwork created by independent artists:
 
-- MetroCity character assets.
-- Sushi Pixel Art Pack.
+### MetroCity – Free Top Down Character Pack
+- Creator: JIK-A-4
+- Source: MetroCity Free Top Down Character Pack (itch.io)
+- License: CC0 1.0 Universal
+- Attribution: Not required; credit is provided as a courtesy.
 
-These resources are third-party assets and remain subject to their respective licenses and attribution requirements.
+### FREE Sushi Pixel Art Pack 16x16
+- Creator: stcrbcn
+- Source: Sushi Pack (itch.io)
+- License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+- Attribution: Required under the original license.
 
-Their original licenses must be respected independently of this project's licensing terms.
+The sushi artwork is used under CC BY 4.0. Any modifications to these assets should be identified when redistributed.
+
+All artwork remains subject to its respective license. These licenses apply to the original assets, not automatically to the game's source code.
+
+Special thanks to both creators for making their artwork available to the community.
 
 ## 📜 License and usage
 
