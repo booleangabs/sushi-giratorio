@@ -1,5 +1,6 @@
-import { SUSHI, CUSTOMERS } from './assets';
-import { POWERS, type Power, avatar, award, has, persist, save } from './save';
+import { SUSHI, RAINBOW_IMG } from './assets';
+import { applyTheme, hydrateIcons, ic, portrait, type Expr } from './pixel';
+import { POWERS, type Power, applySettings, avatar, award, buzz, has, persist, save } from './save';
 import { showLobby, showResult } from './lobby';
 
 // ====================== TUNING (edit these) ======================
@@ -78,11 +79,11 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string): T => {
   if (!e) throw new Error(`#${id} missing`);
   return e as T;
 };
-const icon = (t: number): string => (t === RAINBOW ? '<span class="rainbow">🌈</span>'
+const icon = (t: number): string => (t === RAINBOW ? `<img class="sp" src="${RAINBOW_IMG}" alt="">`
   : `<img class="sp${t >= GOLD ? ' gold' : ''}" src="${SUSHI[base(t)].img}" alt="">`);
 
 type Kind = keyof typeof KINDS;
-interface Customer { kind: Kind; items: { type: number; n: number }[]; dur: number; left: number }
+interface Customer { kind: Kind; look: number; items: { type: number; n: number }[]; dur: number; left: number }
 type Slot = number | null;
 
 export class Game {
@@ -94,7 +95,8 @@ export class Game {
   private K = 3; private zen = false; private zenT = 0; private frenzy = 0; private fz = 0;
   private over = true; private paused = false; private angle = 0; private srv = 0; private P = 0; private last = 0;
 
-  private menu: number[] = []; private pool = 0; private freezeT = 0; private jam = 0; private swapping = false; private lastPut = 0;
+  private menu: number[] = []; private pool = 0; private freezeT = 0; private jam = 0; private swapping = false; private lastPut = 0; private fresh = -1;
+  private faceT = [0, 0, 0, 0]; private chefT = 0; private chefExp: Expr = 'idle'; private clock = 0;
 
   private readonly tableEl = $('table');
   private readonly plateEl = $('plate');
@@ -104,6 +106,7 @@ export class Game {
   private readonly beltEls: HTMLElement[] = [];
 
   constructor() {
+    applyTheme(); hydrateIcons(); applySettings();
     this.chefEl.id = 'chef';
     this.chefEl.innerHTML = avatar();
     this.plateEl.appendChild(this.chefEl);
@@ -113,7 +116,7 @@ export class Game {
     }
     CORNERS.forEach((pos, i) => {
       const d = document.createElement('div'); d.className = 'cust gone'; d.style.cssText = pos;
-      d.innerHTML = `<div class="face"><img src="${CUSTOMERS[i]}" alt=""></div><div class="ord"></div><div class="bar"><i></i></div>`;
+      d.innerHTML = `<div class="face"><img alt=""></div><div class="ord"></div><div class="bar"><i></i></div>`;
       this.tableEl.appendChild(d); this.custEls.push(d);
     });
     for (let i = 0; i < NB; i++) {
@@ -279,7 +282,7 @@ body.paused *{animation-play-state:paused !important}`;
     if (this.mood <= 0 && !this.zen) this.endGame('A casa perdeu o humor!');
   }
   private status(): void {
-    $('lives').textContent = '❤️'.repeat(Math.max(0, this.lives - this.misses)) + (this.misses && this.lives > 0 ? '💔' : '');
+    $('lives').innerHTML = ic('heart').repeat(Math.max(0, this.lives - this.misses)) + (this.misses && this.lives > 0 ? ic('broken') : '');
     $('mood').style.width = `${this.mood}%`;
   }
   private can(p: Power): boolean { return save.stock[p] > 0 || save.coins >= POWERS[p].live; }
@@ -329,8 +332,10 @@ body.paused *{animation-play-state:paused !important}`;
   private drawPlate(): void {
     this.slots.forEach((s, i) => {
       const t = this.plate[i];
-      s.className = 'slot' + (t !== null ? ' full' : '');
-      s.innerHTML = t !== null ? icon(t) : '';
+      s.classList.toggle('full', t !== null);
+      const html = t !== null ? icon(t) : '';
+      if (s.dataset.k !== html) { s.dataset.k = html; s.innerHTML = html; }
+      if (i === this.fresh && t !== null) { s.classList.remove('plop'); void s.offsetWidth; s.classList.add('plop'); this.fresh = -1; }
     });
     const n = CAP - this.free().length;
     const cap = $('cap'); cap.textContent = `${n}/${CAP}`; cap.style.color = n >= CAP - WARN_SLOTS_LEFT ? '#ff6b5e' : '';
@@ -376,10 +381,10 @@ body.paused *{animation-play-state:paused !important}`;
       items[0].n = Math.min(n, 2);
       for (let k = 1; k < kinds; k++) items.push({ type: this.menu[(a + k) % this.K], n: 1 + rnd(this.level >= 25 ? 2 : 1) });
     }
-    this.cust[i] = { kind, items, dur, left: dur };
+    this.cust[i] = { kind, look: rnd(4), items, dur, left: dur };
     this.custEls[i].classList.remove('gone', 'vip', 'rush', 'picky');
     if (kind !== 'normal') this.custEls[i].classList.add(kind);
-    this.drawCust(i); this.guarantee();
+    this.drawCust(i); this.guarantee(); this.tick(0);
   }
 
   private put(t: number): boolean {
@@ -389,7 +394,7 @@ body.paused *{animation-play-state:paused !important}`;
     let slot = f.length === CAP ? this.slotAt(Math.PI / 2) : (this.lastPut + 1) % CAP;
     while (this.plate[slot] !== null) slot = (slot + 1) % CAP;
     this.lastPut = slot;
-    this.plate[slot] = t; this.drawPlate(); return true;
+    this.plate[slot] = t; this.fresh = slot; this.drawPlate(); return true;
   }
 
   private pop(i: number): void {
@@ -420,6 +425,32 @@ body.paused *{animation-play-state:paused !important}`;
     return best;
   }
 
+  /** A ghost of the sushi flies toward the customer and fades out. */
+  private eat(s: number, t: number, corner: number): void {
+    if (save.settings.reduceMotion) return;
+    const g = document.createElement('div'); g.className = 'ghost';
+    g.style.left = this.slots[s].style.left; g.style.top = this.slots[s].style.top;
+    g.style.width = g.style.height = this.slots[s].style.width;
+    g.style.setProperty('--dx', `${Math.cos(CORNER_ANGLES[corner]) * this.P * 0.4}px`);
+    g.style.setProperty('--dy', `${Math.sin(CORNER_ANGLES[corner]) * this.P * 0.4}px`);
+    g.innerHTML = icon(t); this.plateEl.appendChild(g);
+    g.addEventListener('animationend', () => g.remove());
+  }
+  /** Sprite animation: 2-frame idle plus happy/angry faces. */
+  private tick(dt: number): void {
+    this.clock += dt;
+    const fr = Math.floor(this.clock * 2) % 2;
+    const set = (el: HTMLImageElement | null, src: string): void => { if (el && el.getAttribute('src') !== src) el.src = src; };
+    for (let i = 0; i < 4; i++) {
+      const c = this.cust[i]; if (!c) continue;
+      this.faceT[i] -= dt;
+      const expr: Expr = this.faceT[i] > 0 ? 'happy' : c.left / c.dur < 0.3 ? 'angry' : 'idle';
+      set(this.custEls[i].querySelector('img'), portrait({ look: c.look, kind: c.kind }, expr, fr));
+    }
+    this.chefT -= dt;
+    set(this.chefEl.querySelector('img'), portrait({ chef: save.chef, hat: save.hat, fit: save.outfit }, this.chefT > 0 ? this.chefExp : 'idle', fr));
+  }
+
   private serveStep(): void {
     let any = false;
     for (let i = 0; i < 4; i++) {
@@ -430,7 +461,7 @@ body.paused *{animation-play-state:paused !important}`;
       const item = c.items.find((o) => o.n > 0 && o.type === base(t));
       if (!item) continue; // sushi only leaves when it reaches its customer
       this.plate[s] = null; any = true;
-      this.slots[s].classList.add('pop');
+      this.eat(s, t, i);
       this.chefEl.classList.remove('cheer'); void this.chefEl.offsetWidth; this.chefEl.classList.add('cheer');
       this.deliver(i, item, t >= GOLD);
     }
@@ -441,6 +472,7 @@ body.paused *{animation-play-state:paused !important}`;
   private deliver(i: number, item: { n: number }, golden: boolean): void {
     const c = this.cust[i]!, k = KINDS[c.kind];
     item.n--;
+    this.faceT[i] = 0.8; this.chefExp = 'happy'; this.chefT = 0.6;
     this.addScore(POINTS_PER_PIECE * this.mult() * k.mult * (golden ? 3 : 1));
     if (golden) { save.goldens++; this.earn(GOLD_COINS); }
     if (c.items.some((o) => o.n > 0)) { this.drawCust(i); return; }
@@ -496,7 +528,7 @@ body.paused *{animation-play-state:paused !important}`;
   }
   private endGame(reason: string): void {
     if (this.over) return;
-    this.over = true; this.paused = false; document.body.className = '';
+    this.over = true; this.paused = false; document.body.className = ''; applySettings(); buzz(150);
     const record = this.score > save.best;
     const perf = Math.max(1, Math.min(5, 1 + (this.level - 1) * 0.45 + this.mood / 100));
     save.stars = Math.round((save.stars * 0.7 + perf * 0.3) * 100) / 100;
@@ -512,7 +544,7 @@ body.paused *{animation-play-state:paused !important}`;
 
   // ---------- loop ----------
   private update(dt: number): void {
-    this.secs += dt;
+    this.secs += dt; this.tick(dt);
     this.angle += dt * (this.frenzy > 0 ? SPIN_FRENZY : SPIN) * (1 + Math.min(0.5, this.level * 0.006)); // faster plate = quicker service
     if (this.frenzy > 0) { this.frenzy -= dt; if (this.frenzy <= 0) document.body.classList.remove('fz'); }
     if (this.freezeT > 0) { this.freezeT -= dt; if (this.freezeT <= 0) document.body.classList.remove('frozen'); }
@@ -532,6 +564,7 @@ body.paused *{animation-play-state:paused !important}`;
         b.style.background = c.left / c.dur < PATIENCE_WARN_FRAC ? '#ff6b5e' : '#7bd66a';
         if (c.left <= 0) { // storms off, leaves a stray dish
           this.cust[i] = null; this.custEls[i].classList.add('gone'); this.cd[i] = STRAY_RESPAWN_DELAY;
+          this.chefExp = 'angry'; this.chefT = 1.2; buzz(70);
           if (!this.zen) {
             if (++this.misses >= 2) { this.misses = 0; this.lives--; } // one life per two lost customers
             this.feel(-9);

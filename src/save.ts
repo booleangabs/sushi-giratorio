@@ -1,17 +1,20 @@
-import { CHEF, CUSTOMERS } from './assets';
+import { portrait, type Expr } from './pixel';
 
 export interface Run { date: number; score: number; level: number; secs: number; served: number; stars: number }
 const fresh = () => ({
   coins: 0, stars: 2.5, best: 0, longest: 0, maxLevel: 1, served: 0, earned: 0, plays: 0, rainbows: 0, goldens: 0,
+  name: '', settings: { vibration: true, reduceMotion: false },
   owned: ['chef0'] as string[], chef: 'chef0', hat: '', outfit: '',
   stock: { freeze: 0, swap: 0, clean: 0 }, ach: [] as string[], unlocked: [] as string[], runs: [] as Run[],
 });
 export type Save = ReturnType<typeof fresh>;
+export type Settings = Save['settings'];
 
 function load(): Save {
   const s = fresh();
   try {
     Object.assign(s, JSON.parse(localStorage.getItem('sushiSave') ?? '{}'));
+    s.settings = { ...fresh().settings, ...s.settings }; // new options get defaults on old saves
     s.best = Math.max(s.best, Number(localStorage.getItem('sushiBest')) || 0);
   } catch { /* storage blocked or corrupt: start fresh */ }
   return s;
@@ -21,24 +24,30 @@ export function persist(): void {
   try { localStorage.setItem('sushiSave', JSON.stringify(save)); } catch { /* ignore */ }
 }
 
+/** Wipes all progress; the player's name and settings stay. */
+export function resetSave(): void {
+  const keep = { name: save.name, settings: save.settings };
+  try { localStorage.removeItem('sushiBest'); } catch { /* ignore */ }
+  Object.assign(save, fresh(), keep); persist();
+}
+export function applySettings(): void { document.body.classList.toggle('calm', save.settings.reduceMotion); }
+export const buzz = (ms: number): void => { if (save.settings.vibration) navigator.vibrate?.(ms); };
+
 export type Slot = 'chef' | 'hat' | 'outfit' | 'upgrade';
-export interface Item { id: string; slot: Slot; name: string; price: number; perk: string; img?: string; art?: string }
-const rect = (x: number, y: number, w: number, h: number, c: string): string => `<path fill="${c}" d="M${x} ${y}h${w}v${h}h-${w}z"/>`;
-const kimono = (a: string, b: string): string =>
-  rect(9, 16, 14, 16, a) + rect(13, 16, 2, 6, b) + rect(17, 16, 2, 6, b) + rect(15, 21, 2, 3, b) + rect(9, 24, 14, 3, b);
+export interface Item { id: string; slot: Slot; name: string; price: number; perk: string }
 
 export const ITEMS: Item[] = [
-  { id: 'chef0', slot: 'chef', name: 'Chef clássico', price: 0, perk: 'Sem bônus', img: CHEF },
-  { id: 'chef1', slot: 'chef', name: 'Hana', price: 200, perk: '+10% moedas', img: CUSTOMERS[0] },
-  { id: 'chef2', slot: 'chef', name: 'Kenji', price: 300, perk: '+8% paciência', img: CUSTOMERS[1] },
-  { id: 'chef3', slot: 'chef', name: 'Yumi', price: 350, perk: 'Humor começa +15', img: CUSTOMERS[2] },
-  { id: 'chef4', slot: 'chef', name: 'Taro', price: 450, perk: 'Sushi dourado 2× mais comum', img: CUSTOMERS[3] },
-  { id: 'hat1', slot: 'hat', name: 'Bandana', price: 120, perk: 'Humor começa +5', art: rect(8, 3, 16, 3, '#e8453c') + rect(23, 5, 3, 4, '#e8453c') + rect(15, 3, 2, 2, '#fff') },
-  { id: 'hat2', slot: 'hat', name: 'Toque branco', price: 250, perk: '+5% paciência', art: rect(9, 0, 14, 4, '#fff') + rect(10, 4, 12, 2, '#ccc') },
-  { id: 'hat3', slot: 'hat', name: 'Coroa', price: 900, perk: '+15% moedas', art: rect(10, 2, 12, 3, '#ffd600') + rect(10, 0, 2, 2, '#ffd600') + rect(15, 0, 2, 2, '#ffd600') + rect(20, 0, 2, 2, '#ffd600') },
-  { id: 'fit1', slot: 'outfit', name: 'Yukata índigo', price: 600, perk: 'Sushi arco-íris 2×', art: kimono('#3949ab', '#fff') },
-  { id: 'fit2', slot: 'outfit', name: 'Kimono de seda', price: 1500, perk: 'Sushi arco-íris 3×', art: kimono('#ad1457', '#f8bbd0') },
-  { id: 'fit3', slot: 'outfit', name: 'Kimono dourado', price: 3000, perk: 'Sushi arco-íris 4×', art: kimono('#f9a825', '#6d1b1b') },
+  { id: 'chef0', slot: 'chef', name: 'Chef clássico', price: 0, perk: 'Sem bônus' },
+  { id: 'chef1', slot: 'chef', name: 'Hana', price: 200, perk: '+10% moedas' },
+  { id: 'chef2', slot: 'chef', name: 'Kenji', price: 300, perk: '+8% paciência' },
+  { id: 'chef3', slot: 'chef', name: 'Yumi', price: 350, perk: 'Humor começa +15' },
+  { id: 'chef4', slot: 'chef', name: 'Taro', price: 450, perk: 'Sushi dourado 2× mais comum' },
+  { id: 'hat1', slot: 'hat', name: 'Bandana', price: 120, perk: 'Humor começa +5' },
+  { id: 'hat2', slot: 'hat', name: 'Toque branco', price: 250, perk: '+5% paciência' },
+  { id: 'hat3', slot: 'hat', name: 'Coroa', price: 900, perk: '+15% moedas' },
+  { id: 'fit1', slot: 'outfit', name: 'Yukata índigo', price: 600, perk: 'Sushi arco-íris 2×' },
+  { id: 'fit2', slot: 'outfit', name: 'Kimono de seda', price: 1500, perk: 'Sushi arco-íris 3×' },
+  { id: 'fit3', slot: 'outfit', name: 'Kimono dourado', price: 3000, perk: 'Sushi arco-íris 4×' },
   { id: 'life', slot: 'upgrade', name: 'Vida extra', price: 800, perk: '4 vidas em vez de 3' },
   { id: 'cold', slot: 'upgrade', name: 'Gelo reforçado', price: 400, perk: 'Congelar dura +4s' },
   { id: 'grace', slot: 'upgrade', name: 'Mãos rápidas', price: 300, perk: '+3s para destravar o prato' },
@@ -51,9 +60,8 @@ export const POWERS = {
 export type Power = keyof typeof POWERS;
 
 export const has = (id: string): boolean => [save.chef, save.hat, save.outfit].includes(id) || (ITEMS.find((i) => i.id === id)?.slot === 'upgrade' && save.owned.includes(id));
-export function avatar(chef = save.chef, hat = save.hat, outfit = save.outfit): string {
-  const art = [outfit, hat].map((id) => ITEMS.find((i) => i.id === id)?.art ?? '').join('');
-  return `<span class="av"><img src="${ITEMS.find((i) => i.id === chef)?.img ?? CHEF}" alt="Chef"><svg viewBox="0 0 32 40" shape-rendering="crispEdges">${art}</svg></span>`;
+export function avatar(chef = save.chef, hat = save.hat, outfit = save.outfit, expr: Expr = 'idle', frame = 0): string {
+  return `<span class="av"><img src="${portrait({ chef, hat, fit: outfit }, expr, frame)}" alt="Chef"></span>`;
 }
 
 export const ACHIEVEMENTS: { id: string; name: string; reward: number; done: () => boolean }[] = [

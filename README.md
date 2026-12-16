@@ -2,7 +2,7 @@
 
 A casual sushi restaurant arcade game built with **TypeScript**, **Vite**, and **Capacitor**, designed primarily for Android devices.
 
-Manage a rotating sushi plate, serve customers before they lose patience, keep the restaurant running, and progress through increasingly challenging levels.
+Manage a rotating sushi plate, serve customers before they lose patience, keep your little chef's restaurant running, and climb through increasingly challenging levels. Between runs, spend your coins in the store, claim achievements, and watch your career rating grow.
 
 This is a personal, non-commercial project developed for learning, experimentation, and entertainment.
 
@@ -12,36 +12,63 @@ Customers arrive with sushi orders and wait for their requested dishes.
 
 Your job is to:
 
-- **Serve customers:** Tap the conveyor belts to send sushi onto the rotating plate.
-- **Time your deliveries:** Sushi is automatically delivered when it reaches the position closest to the customer who ordered it.
-- **Manage the plate:** The plate has limited capacity, so avoid filling it with unwanted dishes.
-- **Keep customers happy:** Serve orders quickly to maintain the restaurant's mood.
-- **Progress through levels:** New sushi varieties, increasingly demanding orders, and shorter customer patience make the game progressively harder.
+- **Serve customers:** Tap the conveyor belts to send the sushi at the front onto the rotating plate.
+- **Time your deliveries:** Sushi is delivered automatically when it reaches the plate position closest to the customer who ordered it.
+- **Manage the plate:** The plate holds ten dishes and fills like a stack: the first dish lands at the southmost spot, and each new one takes the next spot in the direction of the spin.
+- **Keep customers happy:** Quick service raises the restaurant's mood; slow service, wasted dishes, and lost customers lower it.
+- **Survive:** A run ends when you run out of lives, the mood reaches zero, or the plate jams.
+
+### How a run ends
+
+| Condition | Rule |
+|---|---|
+| Lives | You start with 3 lives (4 with the *Vida extra* upgrade). Every **two** customers who leave cost one life. |
+| Mood | A meter from 0 to 100. It rises when you serve quickly and falls when customers leave, wait too long, or you send dishes nobody ordered. Zero ends the run. |
+| Full plate | If the plate is full and no customer wants any of its dishes, the run ends, unless you can still afford *Limpar* (you get a short grace period to use it). |
+
+A **game over screen** summarizes each run: score, level, time, coins gained or spent, and the change in your career stars.
 
 ### Game mechanics
 
 | Mechanic | Description |
 |---|---|
-| Conveyor belts | Six belts continuously supply sushi. |
-| Rotating plate | Holds up to ten sushi dishes and automatically delivers matching orders. |
-| Customers | Up to four customers can order simultaneously. |
-| Levels | Progressively introduce new sushi varieties and challenges. |
+| Conveyor belts | Six belts supply sushi. Early on, ordered dishes are kept near the front; at higher levels they sit deeper, so you must plan ahead. |
+| Rotating plate | Holds up to ten dishes, delivers matching orders, and spins slightly faster at higher levels. |
+| Customers | Up to four at once. Orders grow bigger and mixed (several sushi kinds) as levels rise. |
+| Levels | New sushi arrives every 3 levels (10 kinds in total). Patience tightens gradually, and a lost life returns every 10 levels. |
 | Frenzy | Temporary ×3 score multiplier, faster plate rotation, and simplified orders. |
-| Zen rounds | Periodic bonus rounds with no customer patience pressure and ×2 score. |
-| Special customers | VIP, impatient, and picky customers have different scoring and patience characteristics. |
-| Golden sushi | Rare dishes worth triple points and additional coins. |
-| Rainbow sushi | Rare special dishes that can satisfy multiple outstanding orders. |
-| Power-ups | Freeze customer patience, clean the plate, or replace a conveyor belt. |
+| Zen rounds | A relaxed bonus round every 5 levels with no patience pressure and ×2 score. |
+| Special customers | **VIP** (×3 points, bonus coins), **Rushed** (short patience, ×2 points), **Picky** (orders two or more kinds, ×2.5 points). |
+| Golden sushi | Rare dishes worth triple points and bonus coins. |
+| Rainbow sushi | Very rare. Tapping one instantly satisfies up to four outstanding pieces across customers, without using a plate spot. |
+| Power-ups | **Congelar** pauses customer patience, **Trocar** replaces a conveyor belt, **Limpar** removes a random half of the dishes on the plate. |
 
-### Progression
+### Career rating and customers
 
-The game features persistent progression elements, including:
+Your career rating (1 to 5 stars) is updated after every run based on how far you got and how happy the restaurant was. It shapes who walks in: higher ratings bring more VIP and picky customers, lower ratings bring more rushed ones.
 
-- High scores and personal records.
-- Coins earned through gameplay.
-- Unlockable upgrades and customization.
-- Power-up inventory.
-- Achievements and performance statistics.
+## 🏠 Lobby, store, and progression
+
+All progress is saved locally on the device.
+
+- **Coins:** Every 25 points earned equals one coin. Spending coins never reduces your score.
+- **Store:**
+  - *Chefs:* Hana, Kenji, Yumi, and Taro, each with a small perk.
+  - *Hats and outfits:* cosmetic items with perks. The three outfits increase the chance of rainbow sushi by ×2, ×3, and ×4.
+  - *Upgrades:* extra life, longer freeze, and a longer grace period when the plate jams.
+  - *Power-up stock:* bought in advance at a lower price. During a run, stock is used first; without stock, power-ups can be bought on the spot at a higher price.
+- **Achievements:** 12 goals (orders served, levels reached, survival time, rainbow and golden sushi, career stars). Rewards are claimed manually from the achievements tab.
+- **Records and statistics:** best score, longest run, highest level, orders served, coins earned, a graph of your star rating over recent runs, and your last runs.
+- **Settings:** set your name (stored only on the device), toggle vibration and reduced animations, and fully reset your progress. Your name and settings are kept on reset.
+
+## 🎨 Visuals
+
+The game's artwork is original pixel art drawn in code, with no image files to manage.
+
+- Sprites are 32×32 with shaded fills and colored outlines, generated at startup by `src/pixel.ts` and cached.
+- That covers all ten sushi plus rainbow, every chef, hat, outfit, and customer look, the UI icons, the table, plate, and belt textures, and the logo.
+- Chefs and customers have a two-frame idle animation plus happy and angry expressions. Dishes plop onto the plate and fly toward the customer when eaten, and buttons have pressed and latched states.
+- The interface font is *M PLUS Rounded 1c*, loaded from Google Fonts with system fallbacks when offline.
 
 ## 🛠️ Technology
 
@@ -58,14 +85,15 @@ The game is designed to run in a browser as well as inside a native Android appl
 ```text
 .
 ├── android/              # Native Android project
-├── assets/               # Game artwork and other assets
+├── assets/               # Launcher icon source
 ├── src/
-│   ├── assets.ts         # Game asset definitions
-│   ├── game.ts           # Core gameplay and rendering
+│   ├── assets.ts         # Sushi definitions (names, colors, sprites)
+│   ├── pixel.ts          # Pixel art engine and all authored artwork
+│   ├── game.ts           # Core gameplay, difficulty, and rendering
+│   ├── lobby.ts          # Lobby, store, achievements, records, settings, game over
+│   ├── save.ts           # Save data, store catalog, achievements, settings
 │   ├── main.ts           # Application entry point
-│   ├── lobby.ts          # Lobby and game result screens
-│   ├── save.ts           # Progression and save system
-│   └── style.css         # Interface styling
+│   └── style.css         # Interface styling and animations
 ├── index.html
 ├── capacitor.config.ts
 ├── package.json
@@ -105,6 +133,10 @@ npm run build
 ```
 
 The resulting web build is generated in `dist/`.
+
+### Tuning the game
+
+Difficulty and economy values are constants at the top of `src/game.ts` (patience, orders per level, lives, coin rate, rainbow and golden odds). Store prices and perks live in `src/save.ts`.
 
 ## 📱 Android
 
@@ -167,27 +199,16 @@ appId: 'com.sushigiratorio.app'
 
 Change it if you intend to maintain a separate application identity or build variant.
 
-## 🎨 Third-party assets and credits
+## 🎨 Credits
 
-This project incorporates artwork created by independent artists:
+All in-game sprites are original pixel art authored for this project.
 
-### MetroCity – Free Top Down Character Pack
-- Creator: JIK-A-4
-- Source: MetroCity Free Top Down Character Pack (itch.io)
-- License: CC0 1.0 Universal
-- Attribution: Not required; credit is provided as a courtesy.
+The first versions of the game used two third-party packs. They are no longer used by the game:
 
-### FREE Sushi Pixel Art Pack 16x16
-- Creator: stcrbcn
-- Source: Sushi Pack (itch.io)
-- License: Creative Commons Attribution 4.0 International (CC BY 4.0)
-- Attribution: Required under the original license.
+- **MetroCity – Free Top Down Character Pack** by JIK-A-4 (itch.io), licensed CC0 1.0 Universal. Attribution is not required and is given as a courtesy.
+- **FREE Sushi Pixel Art Pack 16x16** by stcrbcn (itch.io), licensed CC BY 4.0. Attribution is required if the assets are redistributed, and any modifications must be identified.
 
-The sushi artwork is used under CC BY 4.0. Any modifications to these assets should be identified when redistributed.
-
-All artwork remains subject to its respective license. These licenses apply to the original assets, not automatically to the game's source code.
-
-Special thanks to both creators for making their artwork available to the community.
+The interface font, *M PLUS Rounded 1c*, is distributed through Google Fonts under the SIL Open Font License.
 
 ## 📜 License and usage
 
@@ -200,7 +221,7 @@ You are welcome to explore the implementation, learn from the source code, and e
 Please note:
 
 - This project is not intended for commercial exploitation.
-- Third-party artwork, assets, and dependencies are not owned by this project and remain subject to their original licenses.
+- Third-party resources and dependencies are not owned by this project and remain subject to their original licenses.
 - Non-commercial use of this project does not grant additional rights to third-party resources.
 - Any redistribution or modification should preserve applicable third-party attribution and licensing requirements.
 
@@ -208,4 +229,4 @@ Please note:
 
 ---
 
-Made with 🍣 and TypeScript.
+Made with 🍣, Claude and TypeScript.
