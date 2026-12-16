@@ -59,7 +59,7 @@ All progress is saved locally on the device.
   - *Power-up stock:* bought in advance at a lower price. During a run, stock is used first; without stock, power-ups can be bought on the spot at a higher price.
 - **Achievements:** 12 goals (orders served, levels reached, survival time, rainbow and golden sushi, career stars). Rewards are claimed manually from the achievements tab.
 - **Records and statistics:** best score, longest run, highest level, orders served, coins earned, a graph of your star rating over recent runs, and your last runs.
-- **Settings:** set your name (stored only on the device), toggle vibration and reduced animations, and fully reset your progress. Your name and settings are kept on reset.
+- **Settings:** set your name (stored only on the device), toggle sound effects, music, vibration, and reduced animations, and fully reset your progress. Your name and settings are kept on reset.
 
 ## 🎨 Visuals
 
@@ -69,6 +69,14 @@ The game's artwork is original pixel art drawn in code, with no image files to m
 - That covers all ten sushi plus rainbow, every chef, hat, outfit, and customer look, the UI icons, the table, plate, and belt textures, and the logo.
 - Chefs and customers have a two-frame idle animation plus happy and angry expressions. Dishes plop onto the plate and fly toward the customer when eaten, and buttons have pressed and latched states.
 - The interface font is *M PLUS Rounded 1c*, loaded from Google Fonts with system fallbacks when offline.
+
+## 🔊 Audio
+
+All sound is synthesized in the browser with the Web Audio API, so there are no audio files. `src/audio.ts` provides:
+
+- **Music:** an 8-bit chiptune scheduled on a single timeline (square lead, triangle bass and arpeggio, synthesized drums) in a Japanese pentatonic scale. There are separate themes for the lobby, a run, and zen rounds, and the run's tempo rises with the level and during frenzy.
+- **Sound effects:** taps, plating, serving, completed orders, lost customers, rainbow and golden sushi, power-ups, level-ups, purchases, and game over.
+- **Settings:** sound effects and music can be switched off independently. Audio starts after the first tap, as browsers and Android WebView require, and pauses when the app goes to the background.
 
 ## 🛠️ Technology
 
@@ -89,6 +97,7 @@ The game is designed to run in a browser as well as inside a native Android appl
 ├── src/
 │   ├── assets.ts         # Sushi definitions (names, colors, sprites)
 │   ├── pixel.ts          # Pixel art engine and all authored artwork
+│   ├── audio.ts          # Synthesized chiptune music and sound effects
 │   ├── game.ts           # Core gameplay, difficulty, and rendering
 │   ├── lobby.ts          # Lobby, store, achievements, records, settings, game over
 │   ├── save.ts           # Save data, store catalog, achievements, settings
@@ -203,7 +212,7 @@ Change it if you intend to maintain a separate application identity or build var
 
 All in-game sprites are original pixel art authored for this project.
 
-The first versions of the game used two third-party packs. They are no longer used by the game:
+The first versions of the game used two third-party packs. They are no longer used by the game. If you keep their image files anywhere in the repository, keep the credits below as well:
 
 - **MetroCity – Free Top Down Character Pack** by JIK-A-4 (itch.io), licensed CC0 1.0 Universal. Attribution is not required and is given as a courtesy.
 - **FREE Sushi Pixel Art Pack 16x16** by stcrbcn (itch.io), licensed CC BY 4.0. Attribution is required if the assets are redistributed, and any modifications must be identified.

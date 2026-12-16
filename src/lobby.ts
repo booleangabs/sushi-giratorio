@@ -1,3 +1,4 @@
+import { setMusic, sfx, syncAudio } from './audio';
 import { ic, logoUrl } from './pixel';
 import { ACHIEVEMENTS, ITEMS, POWERS, avatar, award, claim, claimable, persist, save, resetSave, applySettings, type Power, type Settings, type Slot } from './save';
 
@@ -40,6 +41,7 @@ export function showResult(r: Result, play: () => void): void {
 export function showLobby(play: () => void, tab: Tab = 'home'): void {
   const el = root();
   award();
+  setMusic('lobby');
   let body = '';
   if (tab === 'home') {
     body = `<img class="logo" src="${logoUrl()}" alt="Sushi Giratório">
@@ -76,8 +78,8 @@ export function showLobby(play: () => void, tab: Tab = 'home'): void {
     const soon = (title: string, sub: string): string => `<div class="card line locked"><span><b>${title}</b><small>${sub}</small></span><button disabled>Em breve</button></div>`;
     body = `<h2>Perfil</h2><div class="card wide"><small>Seu nome (fica só neste aparelho)</small>
       <div class="field"><input id="nameIn" maxlength="16" value="${esc(save.name)}" placeholder="Seu nome"><button data-a="name">Salvar</button></div></div>
-      <h2>Jogo</h2><div class="stack">${sw('vibration', 'Vibração', 'Quando um cliente desiste ou a partida acaba')}${sw('reduceMotion', 'Reduzir animações', 'Sem voo do sushi e sem efeitos de queda')}</div>
-      <h2>Em breve</h2><div class="stack">${soon('Som e música', 'Efeitos e trilha do restaurante')}${soon('Idioma', 'Português, English, Español')}${soon('Backup na nuvem', 'Levar seu progresso para outro aparelho')}</div>
+      <h2>Jogo</h2><div class="stack">${sw('sound', 'Efeitos sonoros', 'Cliques, pratos, pedidos e power-ups')}${sw('music', 'Música', 'Trilha em 8 bits do restaurante')}${sw('vibration', 'Vibração', 'Quando um cliente desiste ou a partida acaba')}${sw('reduceMotion', 'Reduzir animações', 'Sem voo do sushi e sem efeitos de queda')}</div>
+      <h2>Em breve</h2><div class="stack">${soon('Idioma', 'Português, English, Español')}${soon('Backup na nuvem', 'Levar seu progresso para outro aparelho')}</div>
       <h2>Zona de perigo</h2><div class="card wide danger">${armed
         ? '<b>Apagar tudo?</b><small>Moedas, itens, recordes e conquistas serão perdidos. Nome e ajustes ficam.</small><div class="field"><button data-a="cancel">Cancelar</button><button class="danger" data-a="reset2">Sim, apagar</button></div>'
         : '<b>Reiniciar o jogo</b><small>Apaga todo o progresso e começa do zero.</small><button class="danger" data-a="reset1">Reiniciar progresso</button>'}</div>`;
@@ -100,14 +102,15 @@ export function showLobby(play: () => void, tab: Tab = 'home'): void {
   el.querySelectorAll<HTMLButtonElement>('button').forEach((b) => {
     b.onclick = () => {
       const { a, id = '' } = b.dataset;
+      sfx(['stock', 'item', 'claim'].includes(a ?? '') ? 'buy' : 'click');
       if (a === 'play') { el.style.display = 'none'; play(); return; }
       if (a === 'tab') { armed = false; el.querySelector('main')!.scrollTop = 0; showLobby(play, id as Tab); return; }
       if (a === 'name') {
         save.name = el.querySelector<HTMLInputElement>('#nameIn')!.value.trim().slice(0, 16); persist(); showLobby(play, tab); return;
       }
-      if (a === 'toggle') { save.settings[id as keyof Settings] = !save.settings[id as keyof Settings]; applySettings(); persist(); showLobby(play, tab); return; }
+      if (a === 'toggle') { save.settings[id as keyof Settings] = !save.settings[id as keyof Settings]; applySettings(); syncAudio(); persist(); showLobby(play, tab); return; }
       if (a === 'reset1' || a === 'cancel') { armed = a === 'reset1'; showLobby(play, tab); return; }
-      if (a === 'reset2') { armed = false; resetSave(); applySettings(); showLobby(play, 'home'); return; }
+      if (a === 'reset2') { armed = false; resetSave(); applySettings(); syncAudio(); showLobby(play, 'home'); return; }
       if (a === 'claim') claim(id);
       else if (a === 'stock') {
         const p = id as Power;

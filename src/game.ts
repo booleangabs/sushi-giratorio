@@ -1,4 +1,5 @@
 import { SUSHI, RAINBOW_IMG } from './assets';
+import { duckMusic, setBpm, setMusic, sfx } from './audio';
 import { applyTheme, hydrateIcons, ic, portrait, type Expr } from './pixel';
 import { POWERS, type Power, applySettings, avatar, award, buzz, has, persist, save } from './save';
 import { showLobby, showResult } from './lobby';
@@ -184,6 +185,7 @@ body.paused *{animation-play-state:paused !important}`;
 
   private setPaused(p: boolean): void {
     if (this.over || this.paused === p) return;
+    duckMusic(p);
     this.paused = p;
     $('pauseov').style.display = p ? 'flex' : 'none';
     document.body.classList.toggle('paused', p);
@@ -191,6 +193,7 @@ body.paused *{animation-play-state:paused !important}`;
 
   private start(): void {
     this.chefEl.innerHTML = avatar();
+    setMusic('game');
     this.reset();
     try {
       const standalone = matchMedia('(display-mode: standalone)').matches;
@@ -306,18 +309,18 @@ body.paused *{animation-play-state:paused !important}`;
     else if (p === 'freeze') {
       if (this.freezeT > 0) return;
       this.pay(p); this.freezeT = FREEZE_TIME + (has('cold') ? 4 : 0);
-      document.body.classList.add('frozen'); this.banner('❄️ Congelado');
+      document.body.classList.add('frozen'); sfx('freeze'); this.banner('❄️ Congelado');
     } else {
       const full = this.plate.map((t, i) => (t !== null ? i : -1)).filter((i) => i >= 0);
       if (!full.length) { this.banner('Prato já está vazio'); return; }
       this.pay(p);
       for (let k = Math.ceil(full.length / 2); k > 0; k--) this.plate[full.splice(rnd(full.length), 1)[0]] = null;
-      this.jam = 0; this.drawPlate();
+      this.jam = 0; sfx('clean'); this.drawPlate();
     }
     this.updPowers();
   }
   private swapBelt(i: number): void {
-    this.swapping = false; this.pay('swap');
+    this.swapping = false; this.pay('swap'); sfx('swap');
     const need = [...new Set(this.needed())];
     const missing = need.filter((t) => !this.belts.some((b, j) => j !== i && base(b[0]) === t));
     this.belts[i] = missing.length ? [missing[rnd(missing.length)]] : [];
@@ -394,11 +397,12 @@ body.paused *{animation-play-state:paused !important}`;
     let slot = f.length === CAP ? this.slotAt(Math.PI / 2) : (this.lastPut + 1) % CAP;
     while (this.plate[slot] !== null) slot = (slot + 1) % CAP;
     this.lastPut = slot;
-    this.plate[slot] = t; this.fresh = slot; this.drawPlate(); return true;
+    this.plate[slot] = t; this.fresh = slot; sfx('plop'); this.drawPlate(); return true;
   }
 
   private pop(i: number): void {
     if (this.over || this.paused || !this.belts[i].length) return;
+    sfx('tap');
     if (this.swapping) { this.swapBelt(i); return; }
     const t = this.belts[i][0];
     if (t === RAINBOW) this.rainbow();
@@ -472,6 +476,7 @@ body.paused *{animation-play-state:paused !important}`;
   private deliver(i: number, item: { n: number }, golden: boolean): void {
     const c = this.cust[i]!, k = KINDS[c.kind];
     item.n--;
+    sfx(golden ? 'gold' : 'serve');
     this.faceT[i] = 0.8; this.chefExp = 'happy'; this.chefT = 0.6;
     this.addScore(POINTS_PER_PIECE * this.mult() * k.mult * (golden ? 3 : 1));
     if (golden) { save.goldens++; this.earn(GOLD_COINS); }
@@ -481,12 +486,12 @@ body.paused *{animation-play-state:paused !important}`;
     if (k.coins) this.earn(k.coins);
     this.cust[i] = null; this.custEls[i].classList.add('gone');
     this.cd[i] = this.frenzy > 0 ? FRENZY_RESPAWN_DELAY : RESPAWN_DELAY;
-    this.orders++; save.served++;
+    this.orders++; save.served++; sfx('done');
     this.feel(speed > 0.6 ? 6 : speed < 0.3 ? -4 : 2);
     this.orderDone();
   }
   private rainbow(): void {
-    save.rainbows++; this.banner('🌈 Arco-íris!');
+    save.rainbows++; sfx('rainbow'); this.banner('🌈 Arco-íris!');
     for (let k = 0; k < RAINBOW_PIECES; k++) {
       const i = this.cust.map((c, j) => (c ? j : -1)).filter((j) => j >= 0)
         .sort((a, b) => this.cust[a]!.left - this.cust[b]!.left)[0];
@@ -505,6 +510,7 @@ body.paused *{animation-play-state:paused !important}`;
   }
   private nextLevel(): void {
     const old = this.K; this.level++; this.served = 0; this.need = ORDERS_BASE + Math.min(2, Math.floor(this.level / 25)); this.lvUI();
+    sfx('level');
     if (this.level % LIFE_EVERY === 0) {
       this.lives = Math.min(LIVES + (has('life') ? 1 : 0), this.lives + 1);
       this.feel(20);
@@ -529,6 +535,8 @@ body.paused *{animation-play-state:paused !important}`;
   private endGame(reason: string): void {
     if (this.over) return;
     this.over = true; this.paused = false; document.body.className = ''; applySettings(); buzz(150);
+    setMusic('off'); sfx('over');
+    window.setTimeout(() => { if (this.over) setMusic('lobby'); }, 1900);
     const record = this.score > save.best;
     const perf = Math.max(1, Math.min(5, 1 + (this.level - 1) * 0.45 + this.mood / 100));
     save.stars = Math.round((save.stars * 0.7 + perf * 0.3) * 100) / 100;
@@ -545,6 +553,8 @@ body.paused *{animation-play-state:paused !important}`;
   // ---------- loop ----------
   private update(dt: number): void {
     this.secs += dt; this.tick(dt);
+    setMusic(this.zen ? 'zen' : 'game');
+    if (!this.zen) setBpm((112 + Math.min(this.level, 30) * 1.4) * (this.frenzy > 0 ? 1.2 : 1));
     this.angle += dt * (this.frenzy > 0 ? SPIN_FRENZY : SPIN) * (1 + Math.min(0.5, this.level * 0.006)); // faster plate = quicker service
     if (this.frenzy > 0) { this.frenzy -= dt; if (this.frenzy <= 0) document.body.classList.remove('fz'); }
     if (this.freezeT > 0) { this.freezeT -= dt; if (this.freezeT <= 0) document.body.classList.remove('frozen'); }
@@ -564,7 +574,7 @@ body.paused *{animation-play-state:paused !important}`;
         b.style.background = c.left / c.dur < PATIENCE_WARN_FRAC ? '#ff6b5e' : '#7bd66a';
         if (c.left <= 0) { // storms off, leaves a stray dish
           this.cust[i] = null; this.custEls[i].classList.add('gone'); this.cd[i] = STRAY_RESPAWN_DELAY;
-          this.chefExp = 'angry'; this.chefT = 1.2; buzz(70);
+          this.chefExp = 'angry'; this.chefT = 1.2; buzz(70); sfx('miss');
           if (!this.zen) {
             if (++this.misses >= 2) { this.misses = 0; this.lives--; } // one life per two lost customers
             this.feel(-9);

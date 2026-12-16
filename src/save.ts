@@ -3,7 +3,7 @@ import { portrait, type Expr } from './pixel';
 export interface Run { date: number; score: number; level: number; secs: number; served: number; stars: number }
 const fresh = () => ({
   coins: 0, stars: 2.5, best: 0, longest: 0, maxLevel: 1, served: 0, earned: 0, plays: 0, rainbows: 0, goldens: 0,
-  name: '', settings: { vibration: true, reduceMotion: false },
+  name: '', settings: { sound: true, music: true, vibration: true, reduceMotion: false },
   owned: ['chef0'] as string[], chef: 'chef0', hat: '', outfit: '',
   stock: { freeze: 0, swap: 0, clean: 0 }, ach: [] as string[], unlocked: [] as string[], runs: [] as Run[],
 });
