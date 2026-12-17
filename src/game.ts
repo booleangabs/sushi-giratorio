@@ -115,7 +115,7 @@ export class Game {
       const d = document.createElement('div'); d.className = 'slot';
       this.plateEl.appendChild(d); this.slots.push(d);
     }
-    CORNERS.forEach((pos, i) => {
+    CORNERS.forEach((pos) => {
       const d = document.createElement('div'); d.className = 'cust gone'; d.style.cssText = pos;
       d.innerHTML = `<div class="face"><img alt=""></div><div class="ord"></div><div class="bar"><i></i></div>`;
       this.tableEl.appendChild(d); this.custEls.push(d);
