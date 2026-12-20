@@ -2,7 +2,7 @@
 import { save } from './save';
 
 export type Song = 'off' | 'lobby' | 'game' | 'zen';
-export type Sfx = 'click' | 'tap' | 'plop' | 'serve' | 'gold' | 'done' | 'miss' | 'rainbow' | 'freeze' | 'swap' | 'clean' | 'level' | 'over' | 'buy';
+export type Sfx = 'click' | 'tap' | 'plop' | 'serve' | 'gold' | 'done' | 'miss' | 'rainbow' | 'freeze' | 'swap' | 'clean' | 'level' | 'over' | 'buy' | 'meow' | 'spill' | 'tip' | 'critic' | 'lucky';
 type Wave = OscillatorType;
 
 let ctx: AudioContext | null = null;
@@ -73,6 +73,11 @@ export function sfx(name: Sfx): void {
     case 'swap': run([500, 750], 0.08, 0.09, 'square', 0.07); break;
     case 'clean': noise(c, d, t, 0.35, 0.12, 1200); tone(c, d, 200, t, 0.3, 'sawtooth', 0.04, 700); break;
     case 'level': run([392, 523, 659, 784, 1047], 0.09, 0.15, 'square', 0.08); break;
+    case 'meow': tone(c, d, 500, t, 0.2, 'triangle', 0.14, 950); tone(c, d, 900, t + 0.18, 0.2, 'triangle', 0.12, 420); break;
+    case 'spill': noise(c, d, t, 0.3, 0.1, 500); break;
+    case 'tip': run([1568, 2093], 0.05, 0.08, 'square', 0.06); break;
+    case 'critic': run([196, 196, 262, 330], 0.16, 0.22, 'sawtooth', 0.08); break;
+    case 'lucky': run([784, 988, 1175, 1568, 1976], 0.06, 0.1, 'triangle', 0.12); break;
     case 'over': run([392, 330, 262, 196], 0.22, 0.3, 'triangle', 0.2); break;
   }
 }

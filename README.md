@@ -14,7 +14,7 @@ Your job is to:
 
 - **Serve customers:** Tap the conveyor belts to send the sushi at the front onto the rotating plate.
 - **Time your deliveries:** Sushi is delivered automatically when it reaches the plate position closest to the customer who ordered it.
-- **Manage the plate:** The plate holds ten dishes and fills like a stack: the first dish lands at the southmost spot, and each new one takes the next spot in the direction of the spin.
+- **Manage the plate:** The plate holds ten dishes and fills like a queue: the first dish lands at the southmost spot, and each new one lands right behind the previous one, against the direction of the spin.
 - **Keep customers happy:** Quick service raises the restaurant's mood; slow service, wasted dishes, and lost customers lower it.
 - **Survive:** A run ends when you run out of lives, the mood reaches zero, or the plate jams.
 
@@ -35,7 +35,8 @@ A **game over screen** summarizes each run: score, level, time, coins gained or 
 | Conveyor belts | Six belts supply sushi. Early on, ordered dishes are kept near the front; at higher levels they sit deeper, so you must plan ahead. |
 | Rotating plate | Holds up to ten dishes, delivers matching orders, and spins slightly faster at higher levels. |
 | Customers | Up to four at once. Orders grow bigger and mixed (several sushi kinds) as levels rise. |
-| Levels | New sushi arrives every 3 levels (10 kinds in total). Patience tightens gradually, and a lost life returns every 10 levels. |
+| Restarts | A new run starts at half of the last run's final level (minimum 1), with extra patience that fades over its first 3 levels. |
+| Levels | The level appears as a banner when it changes; the top bar shows the running time. New sushi arrives every 3 levels (10 kinds in total). Patience tightens gradually, and a lost life returns every 10 levels. |
 | Frenzy | Temporary ×3 score multiplier, faster plate rotation, and simplified orders. |
 | Zen rounds | A relaxed bonus round every 5 levels with no patience pressure and ×2 score. |
 | Special customers | **VIP** (×3 points, bonus coins), **Rushed** (short patience, ×2 points), **Picky** (orders two or more kinds, ×2.5 points). |
@@ -53,13 +54,25 @@ All progress is saved locally on the device.
 
 - **Coins:** Every 25 points earned equals one coin. Spending coins never reduces your score.
 - **Store:**
-  - *Chefs:* Hana, Kenji, Yumi, and Taro, each with a small perk.
+  - *Chefs:* Hana, Kenji, Yumi, Taro, and the premium Lara (15,000 coins: ×3 golden sushi, ×3 rainbow sushi, +30% coins), each with a perk.
   - *Hats and outfits:* cosmetic items with perks. The three outfits increase the chance of rainbow sushi by ×2, ×3, and ×4.
   - *Upgrades:* extra life, longer freeze, and a longer grace period when the plate jams.
   - *Power-up stock:* bought in advance at a lower price. During a run, stock is used first; without stock, power-ups can be bought on the spot at a higher price.
-- **Achievements:** 12 goals (orders served, levels reached, survival time, rainbow and golden sushi, career stars). Rewards are claimed manually from the achievements tab.
+- **Achievements:** 60+ goals covering orders, levels, survival time, special sushi, power-up habits, the store, a few cheeky roasts (overusing power-ups, spending more than you earn, losing in under 30 seconds), and restart challenges. Rewards are claimed manually, and each goal shows a description and progress bar.
 - **Records and statistics:** best score, longest run, highest level, orders served, coins earned, a graph of your star rating over recent runs, and your last runs.
 - **Settings:** set your name (stored only on the device), toggle sound effects, music, vibration, and reduced animations, and fully reset your progress. Your name and settings are kept on reset.
+
+## 🎭 Events, customers, and companions
+
+New mechanics unlock gradually by level, and each one is introduced by a one-time chef speech bubble.
+
+- **Customers:** influencers (viral mood swings), kids, grandmas (big orders, big tips), tourists (change their order once), ninjas (hidden order until patience runs low), health inspectors (hate a nearly full plate), and food critics every 10 levels (a 3-dish order with a big reward and a big penalty). Some customers arrive as pairs who share a table and give a bonus when both are served.
+- **Hazards and events:** lucky cat (coins ×2), soy sauce spills on a belt, a thief cat that steals a dish unless tapped, blackouts, and a plate that reverses direction at high levels. Wasabi trap sushi costs mood when nobody ordered it.
+- **Tips jar:** fast service drops tip coins you can tap to collect.
+- **Companions:** four Maneki-neko pets with different perks and four assistants with different jobs, all bought in the store.
+- **Sushidex:** a collection page with served counts, star milestones, and trivia for each sushi.
+- **Run modifier:** an optional no-power-ups mode that pays +40% coins.
+- **Easter eggs:** tap your chef ten times in a run, play with a name the chef recognizes, and look for the hidden achievements.
 
 ## 🎨 Visuals
 

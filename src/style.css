@@ -171,3 +171,47 @@ body.fz #fzb{background:#ff3d3d}
 .meter-row.frenzy{flex:none;padding:3px 9px}
 .cap{background:#ffffff14;border-radius:10px;padding:4px 10px;font-weight:800;font-size:11px;text-transform:uppercase;letter-spacing:.06em;display:flex;align-items:center;gap:6px;white-space:nowrap}
 .cap b{font-size:15px;letter-spacing:0;font-variant-numeric:tabular-nums}
+
+/* level overlay */
+#lvlov{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%) scale(.5);opacity:0;pointer-events:none;z-index:4;text-align:center;background:var(--card);color:var(--text);border-radius:20px;border:4px solid var(--accent);padding:12px 38px;box-shadow:0 8px 0 #0006}
+#lvlov small{display:block;font-size:14px;font-weight:800;letter-spacing:.2em;text-transform:uppercase;opacity:.7}
+#lvlov b{display:block;font-size:64px;line-height:1;color:var(--accent)}
+#lvlov em{display:block;font-style:normal;font-weight:800;font-size:15px;margin-top:4px}
+#lvlov.on{animation:lvlov 1.8s steps(14)}
+@keyframes lvlov{0%{opacity:0;transform:translate(-50%,-50%) scale(.5)}15%,70%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-62%) scale(1.05)}}
+
+/* ---- crew, bubbles, tips, events ---- */
+#app{position:relative}
+#bub{position:absolute;left:50%;top:3%;transform:translateX(-50%);max-width:48%;background:var(--card);color:var(--text);border:3px solid var(--yuzu);border-radius:12px;padding:6px 10px;font-weight:800;font-size:12px;line-height:1.25;text-align:center;box-shadow:0 4px 0 #0005;opacity:0;pointer-events:none;z-index:4}
+#bub.on{animation:bub 3.4s forwards}
+@keyframes bub{0%{opacity:0;transform:translateX(-50%) translateY(-8px)}8%,85%{opacity:1;transform:translateX(-50%)}100%{opacity:0;transform:translateX(-50%)}}
+.crew{position:absolute;left:50%;bottom:2%;transform:translateX(-50%);display:flex;align-items:flex-end;gap:6px;z-index:2;pointer-events:none}
+.crew img{width:38px;height:38px;image-rendering:pixelated}
+.crew .act{animation:hop .5s steps(5)}
+@keyframes hop{50%{transform:translateY(-10px)}}
+.crew .jar{background:#0007;border-radius:10px;padding:3px 8px;font-weight:800;font-size:13px;display:flex;gap:4px;align-items:center}
+.tip{position:absolute;transform:translate(-50%,-50%);z-index:5;background:var(--yuzu);color:#4a3200;border-radius:20px;padding:5px 11px 5px 7px;font-weight:900;display:flex;gap:4px;align-items:center;box-shadow:0 3px 0 #0006;animation:tip 4s linear forwards;touch-action:manipulation}
+@keyframes tip{0%{margin-top:0;opacity:0}6%{opacity:1}100%{margin-top:-46px;opacity:0}}
+#evt{position:absolute;left:50%;bottom:14%;transform:translateX(-50%);background:#000a;color:#fff;border-radius:12px;padding:4px 10px;font-weight:800;font-size:12px;display:none;z-index:3;white-space:nowrap}
+.belt.soy{position:relative;filter:saturate(.4) brightness(.6)}
+.belt.soy::after{content:'Limpe!';position:absolute;inset:30% -4%;background:radial-gradient(ellipse,#3a2012 0 55%,transparent 62%);color:#ffd9a8;font-weight:900;font-size:13px;display:flex;align-items:center;justify-content:center;pointer-events:none}
+#thief{position:absolute;display:none;transform:translate(-50%,-50%);z-index:4;touch-action:manipulation}
+#thief img{width:100%;height:100%;image-rendering:pixelated;transform:scaleX(-1);animation:cat .35s steps(2) infinite alternate}
+@keyframes cat{to{transform:scaleX(-1) translateY(-4px)}}
+body.dark .belt .sp,body.dark .slot .sp{visibility:hidden}
+body.dark #app::after{content:'';position:absolute;inset:0;background:#0006;pointer-events:none;z-index:3}
+#plate #chef{pointer-events:auto}
+#chef.spin .av{animation:cspin .95s steps(12)}
+@keyframes cspin{to{transform:rotate(360deg)}}
+.cust.influencer .ord{background:#ffc2e1}.cust.ninja .ord{background:#c9c9d6}.cust.grandma .ord{background:#e6d3ff}
+.cust.kid .ord{background:#c7f0ff}.cust.tourist .ord{background:#ffe6a8}.cust.inspector .ord{background:#bcd2f5}.cust.critic .ord{background:#ffd0d0}
+.qq{font-weight:900;letter-spacing:.2em}
+.tile.wasabi{position:relative}
+.tile.wasabi::after{content:'';position:absolute;right:3px;top:3px;width:9px;height:9px;background:#8fd14f;border:2px solid #3f7a1f;border-radius:50% 50% 50% 0}
+.sp.was{filter:drop-shadow(0 0 3px #8fd14f)}
+/* lobby: dex, props, five tabs */
+.card.dex img.sp{width:48px;height:48px;image-rendering:pixelated}
+.card.dex.locked img.sp{filter:brightness(0) opacity(.3)}
+.card .st .ic{width:18px;height:18px}
+.card img.prop{width:56px;height:56px;image-rendering:pixelated}
+#over nav button{font-size:12px;padding:8px 2px}

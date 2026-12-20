@@ -1,7 +1,7 @@
 import { SUSHI, RAINBOW_IMG } from './assets';
 import { duckMusic, setBpm, setMusic, sfx } from './audio';
-import { applyTheme, hydrateIcons, ic, portrait, type Expr } from './pixel';
-import { POWERS, type Power, applySettings, avatar, award, buzz, has, persist, save } from './save';
+import { applyTheme, hydrateIcons, ic, portrait, propSprite, type Expr } from './pixel';
+import { POWERS, type Power, applySettings, avatar, award, buzz, has, nameLine, persist, save, spend } from './save';
 import { showLobby, showResult } from './lobby';
 
 // ====================== TUNING (edit these) ======================
@@ -48,18 +48,31 @@ const JAM_GRACE = 5;            // seconds to use "Limpar" when the plate jams
 // --- special customers ---
 const SPECIAL_FROM_LEVEL = 2;
 const LIVES = 3;
+const WASABI = 200;             // wasabi trap sushi = kind + WASABI
+// levels where each new mechanic or customer type starts to appear
+const UNLOCK = { tips: 3, influencer: 3, kid: 3, grandma: 4, luck: 5, wasabi: 6, tourist: 6, soy: 8, group: 8, ninja: 9, critic: 10, thief: 12, inspector: 12, dark: 15, reverse: 20 } as const;
+const HELP_EVERY = { helper1: 25, helper2: 20, helper3: 35, helper4: 18 } as const;
 const RAINBOW = -1;
 const RAINBOW_CHANCE = 0.008;   // per new belt sushi (outfits multiply by 2, 3, 4)
 const RAINBOW_PIECES = 4;
 const GOLD = 100;               // golden sushi = kind + GOLD
 const GOLD_CHANCE = 0.025;
 const GOLD_COINS = 5;
-const base = (t: number): number => (t >= GOLD ? t - GOLD : t);
+const isWas = (t: number): boolean => t >= WASABI;
+const isGold = (t: number): boolean => t >= GOLD && t < WASABI;
+const base = (t: number): number => (t >= WASABI ? t - WASABI : t >= GOLD ? t - GOLD : t);
 const KINDS = {
   normal:   { tag: '',            mult: 1,   patience: 1,    coins: 0 },
   vip:      { tag: '⭐ VIP',       mult: 3,   patience: 1,    coins: 3 },
   rush:     { tag: '⚡ Apressado', mult: 2,   patience: 0.55, coins: 1 },
   picky:    { tag: '🧐 Exigente',  mult: 2.5, patience: 1.2,  coins: 2 },
+  influencer: { tag: '📸 Influencer', mult: 2,   patience: 0.9,  coins: 1 },
+  ninja:    { tag: '🥷 Ninja',      mult: 2.5, patience: 0.9,  coins: 2 },
+  grandma:  { tag: '👵 Vovó',       mult: 1.5, patience: 1.8,  coins: 3 },
+  kid:      { tag: '🧒 Criança',    mult: 1.2, patience: 0.85, coins: 1 },
+  tourist:  { tag: '🧳 Turista',    mult: 1.5, patience: 1.1,  coins: 1 },
+  inspector: { tag: '📋 Fiscal',    mult: 2,   patience: 1.1,  coins: 2 },
+  critic:   { tag: '🎩 Crítico',    mult: 6,   patience: 1.4,  coins: 15 },
 } as const;
 // --- layout / feel ---
 const PLATE_W_FRAC = 0.6;       // plate diameter as fraction of table width ...
@@ -81,10 +94,51 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string): T => {
   return e as T;
 };
 const icon = (t: number): string => (t === RAINBOW ? `<img class="sp" src="${RAINBOW_IMG}" alt="">`
-  : `<img class="sp${t >= GOLD ? ' gold' : ''}" src="${SUSHI[base(t)].img}" alt="">`);
+  : `<img class="sp${isGold(t) ? ' gold' : isWas(t) ? ' was' : ''}" src="${SUSHI[base(t)].img}" alt="">`);
+
+const LINES: Record<string, string[]> = {
+  start: ['Bora abrir o rodízio!', 'Hoje o salmão tá nadando a nosso favor.', 'Avental no lugar, humor no talo.', 'Respira fundo e bora de sushi!'],
+  streak: ['Tá voando, chef! Nem o wasabi te alcança.', 'Isso é que é sushi-cesso!', 'Tá pegando fogo, bicho!', 'Mandou bem demais, hein!'],
+  miss: ['Eita! Cliente saiu de barriga vazia.', 'Ih, deu ruim... foi mal, foi mal!', 'Esse não volta mais. E levou uma estrelinha.', 'Nem o shoyu salva essa.'],
+  full: ['Prato cheio! Aqui não é prato feito, não!', 'Respira, que o prato tá lotado.', 'Tá mais cheio que rodízio de domingo.'],
+  frenzy: ['Frenesi! Segura o rolê!', 'Sextou, e com sushi!', 'É hora do show, porque o sushi é show!'],
+  rainbow: ['Arco-íris! Achei o pote de ouro... com salmão.', 'Sushi místico detectado.'],
+  gold: ['Ouro! Vale mais que rodízio de domingo.', 'Brilhou, brilhou!'],
+  level: ['Nível novo, dor de cabeça nova.', 'Cuidado: o chão tá molhado de shoyu.', 'Subimos! O salmão agradece.'],
+  idle: ['Dica: sushi que ninguém pediu entope o prato.', 'Fun fact: o tako, o polvo, tem três corações.', 'Quem não tem temaki, caça com nigiri.', 'Cliente com fome é pior que fila de banco.', 'Esse salmão nada contra a corrente, e eu também.'],
+  wasabi: ['Wasabi! Arde no humor quando ninguém pediu.', 'Ai, ai, ai... era wasabi!', 'Ardeu! Quem mandou confiar em verdinho?'],
+  thief: ['Gato ladrão! Pega! Pega!', 'Esse gato é malandro, hein.'],
+  helper: ['Valeu pela mão, parceiro!', 'Equipe boa é equipe que serve!'],
+  viral: ['Viralizou! Dessa vez a fama é boa.', 'Esse post vale ouro (e uns seguidores).'],
+  tourist: ['Turista mudou de ideia. Clássico.', 'Mudou o pedido, mudou o plano.'],
+  group: ['Mesa farta, bônus garantido!', 'Dois pratos, um sorriso.'],
+  critic: ['O crítico gostou! Vou emoldurar essa resenha.', 'Cinco estrelas! Minha mãe vai amar.'],
+  criticFail: ['O crítico foi embora... a resenha vai doer.', 'Já vejo o título: "Giratório demais".'],
+  lucky: ['Gato da sorte! Moedas em dobro!', 'Hoje o gatinho acordou generoso.'],
+};
+const TUT: Record<string, string> = {
+  tips: 'Gorjeta! Toque nas moedas antes que sumam.',
+  influencer: 'Influencer! Servido rápido, ele viraliza a nosso favor. Se demorar... cancelam a gente.',
+  ninja: 'Um ninja! O pedido só aparece quando ele estiver quase sem paciência.',
+  grandma: 'Vovó pede muito, espera bastante e dá boa gorjeta.',
+  kid: 'Criança: pedido pequeno e pressa grande.',
+  tourist: 'Turista muda de ideia uma vez. Fique de olho no pedido!',
+  inspector: 'Fiscal! Prato quase cheio desagrada ele.',
+  critic: 'O CRÍTICO! Três pratos num pedido só. Dá certo, vem a fama. Dá errado... respira.',
+  wasabi: 'Cuidado: wasabi disfarçado! Se ninguém pediu, arde no humor.',
+  luck: 'Gato da sorte acenando: moedas em dobro por um tempo!',
+  soy: 'Derramou shoyu! Toque várias vezes na esteira para limpar.',
+  thief: 'Gato ladrão! Toque nele antes que leve um prato.',
+  dark: 'Apagão! Confie na memória (e no nome dos pratos).',
+  reverse: 'O prato girou ao contrário! A fila anda... pro outro lado.',
+  group: 'Mesa compartilhada: terminando os dois pedidos, vem bônus.',
+};
 
 type Kind = keyof typeof KINDS;
-interface Customer { kind: Kind; look: number; items: { type: number; n: number }[]; dur: number; left: number }
+interface Customer {
+  kind: Kind; look: number; items: { type: number; n: number }[]; dur: number; left: number;
+  rev?: boolean; changed?: boolean; group?: number; bad?: boolean;
+}
 type Slot = number | null;
 
 export class Game {
@@ -97,7 +151,16 @@ export class Game {
   private over = true; private paused = false; private angle = 0; private srv = 0; private P = 0; private last = 0;
 
   private menu: number[] = []; private pool = 0; private freezeT = 0; private jam = 0; private swapping = false; private lastPut = 0; private fresh = -1;
+  private startLevel = 1; private golds = 0; private powers = 0; private pmask = 0; private lost = 0; private earnedRun = 0; private shownSec = -1;
   private faceT = [0, 0, 0, 0]; private chefT = 0; private chefExp: Expr = 'idle'; private clock = 0;
+  private dir = 1; private evCd = 40; private luckT = 0; private darkT = 0; private soy = -1; private soyHits = 0; private soyT = 0;
+  private thiefT = 0; private thiefSlot = -1; private revCd = 25; private helpT = 20; private gid = 0; private evKey = '';
+  private groups = new Map<number, { n: number; done: number }>();
+  private criticPending = false; private bubCd = 0; private lastLine = ''; private idleT = 20; private streak = 0; private tips = 0; private taps = 0; private warnedFull = 0;
+  private readonly bubEl = document.createElement('div');
+  private readonly crewEl = document.createElement('div');
+  private readonly catEl = document.createElement('div');
+  private readonly evEl = document.createElement('div');
 
   private readonly tableEl = $('table');
   private readonly plateEl = $('plate');
@@ -111,6 +174,12 @@ export class Game {
     this.chefEl.id = 'chef';
     this.chefEl.innerHTML = avatar();
     this.plateEl.appendChild(this.chefEl);
+    this.chefEl.addEventListener('pointerdown', () => this.chefTap());
+    this.catEl.id = 'thief'; this.catEl.innerHTML = `<img src="${propSprite('pet3')}" alt="">`;
+    this.catEl.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.shoo(); });
+    this.plateEl.appendChild(this.catEl);
+    this.bubEl.id = 'bub'; this.crewEl.className = 'crew'; this.evEl.id = 'evt';
+    this.tableEl.append(this.bubEl, this.crewEl, this.evEl);
     for (let i = 0; i < CAP; i++) {
       const d = document.createElement('div'); d.className = 'slot';
       this.plateEl.appendChild(d); this.slots.push(d);
@@ -143,6 +212,7 @@ export class Game {
     this.P = Math.min(w * PLATE_W_FRAC, h * PLATE_H_FRAC);
     this.plateEl.style.width = this.plateEl.style.height = `${this.P}px`;
     this.slots.forEach((s) => { s.style.width = s.style.height = `${this.P * SLOT_SIZE}px`; });
+    this.catEl.style.width = this.catEl.style.height = `${this.P * 0.26}px`;
   }
 
   private lobby(): void {
@@ -171,15 +241,15 @@ body.paused *{animation-play-state:paused !important}`;
     help.innerHTML = `<h2>Como jogar</h2><ul>
 <li>🎯 <b>Objetivo:</b> os clientes nos 4 cantos da mesa pedem sushi. Toque numa <b>esteira</b> para mandar o sushi da frente para o prato giratório (${CAP} lugares).</li>
 <li>🔄 O sushi só sai do prato quando chega ao <b>lugar mais próximo do cliente</b> que o pediu — espere o prato girar até ele.</li>
-<li>💥 <b>Fim de jogo:</b> acabar as vidas (a cada dois clientes que desistem, perde uma), o humor chegar a zero ou o prato travar.</li>\n<li>😊 <b>Humor:</b> sobe ao atender rápido; cai com desistências, demora e sushi que ninguém pediu.</li>\n<li>📈 <b>Níveis:</b> novos sushis entram a cada 3 níveis, os pedidos crescem e a paciência cai. A cada ${LIFE_EVERY} níveis você recupera uma vida.</li>
+<li>💥 <b>Fim de jogo:</b> acabar as vidas (a cada dois clientes que desistem, perde uma), o humor chegar a zero ou o prato travar.</li>\n<li>😊 <b>Humor:</b> sobe ao atender rápido; cai com desistências, demora e sushi que ninguém pediu.</li>\n<li>📈 <b>Níveis:</b> novos sushis entram a cada 3 níveis, os pedidos crescem e a paciência cai. A cada ${LIFE_EVERY} níveis você recupera uma vida. Ao recomeçar, você parte da metade do último nível.</li>
 <li>🔥 <b>Frenzy:</b> cada pedido completo enche a barra laranja (${Math.ceil(1 / FRENZY_PER_ORDER)} pedidos). Cheia, começa o frenzy por ${FRENZY_TIME}s: pontos ×${FRENZY_MULT}, clientes sem pressa, pedidos de 1 peça e prato mais rápido.</li>
 <li>🌸 <b>Bônus Zen:</b> depois de cada ${ZEN_EVERY}º nível, ${ZEN_TIME}s tranquilos: sem fim de jogo nem paciência, pontos ×${ZEN_MULT}. Se o prato encher, um sushi some sozinho.</li>
-<li>🪙 <b>Moedas:</b> ${POINTS_PER_COIN} pontos = 1 moeda, guardadas para a loja.</li>\n<li>❄️🔁🧽 <b>Power-ups:</b> usa o estoque primeiro; sem estoque, compra na hora por mais caro. Limpar remove metade dos sushis do prato, ao acaso.</li>\n<li>🌈 <b>Arco-íris</b> (raro): atende até ${RAINBOW_PIECES} peças de qualquer pedido. ✨ <b>Dourado:</b> pontos ×3 e moedas extras.</li>\n</ul><button id="helpback">Voltar</button>`;
+<li>🪙 <b>Moedas:</b> ${POINTS_PER_COIN} pontos = 1 moeda, guardadas para a loja.</li>\n<li>❄️🔁🧽 <b>Power-ups:</b> usa o estoque primeiro; sem estoque, compra na hora por mais caro. Limpar remove metade dos sushis do prato, ao acaso.</li>\n<li>🐱 <b>Eventos:</b> gato da sorte (moedas ×2), shoyu derramado (toque na esteira para limpar), gato ladrão (toque nele), apagão. Fique de olho em wasabi disfarçado e em clientes diferentes.</li>\n<li>🌈 <b>Arco-íris</b> (raro): atende até ${RAINBOW_PIECES} peças de qualquer pedido. ✨ <b>Dourado:</b> pontos ×3 e moedas extras.</li>\n</ul><button id="helpback">Voltar</button>`;
     document.body.appendChild(help);
     $('howto').onclick = () => { help.style.display = 'flex'; help.scrollTop = 0; };
     $('helpback').onclick = () => { help.style.display = 'none'; };
     $('resume').onclick = () => this.setPaused(false);
-    $('restart').onclick = () => { this.setPaused(false); this.endGame('Partida encerrada'); };
+    $('restart').onclick = () => { this.setPaused(false); save.quits++; this.endGame('Partida encerrada'); };
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.setPaused(true); });
   }
 
@@ -195,6 +265,9 @@ body.paused *{animation-play-state:paused !important}`;
     this.chefEl.innerHTML = avatar();
     setMusic('game');
     this.reset();
+    this.levelOverlay(this.level, this.startLevel > 1 ? 'Recomeço na metade do último nível' : '');
+    const nl = nameLine(save.name);
+    if (nl) { this.sayText(nl, 4); this.egg('name'); } else this.say('start');
     try {
       const standalone = matchMedia('(display-mode: standalone)').matches;
       if (!standalone && document.documentElement.requestFullscreen) {
@@ -213,7 +286,12 @@ body.paused *{animation-play-state:paused !important}`;
     this.startCoins = save.coins; this.startStars = save.stars;
     this.lives = LIVES + (has('life') ? 1 : 0);
     this.mood = 60 + (has('chef3') ? 15 : 0) + (has('hat1') ? 5 : 0); this.srv = 0;
-    this.level = 1; this.served = 0; this.need = FIRST_LEVEL_ORDERS;
+    this.startLevel = Math.max(1, Math.floor(save.lastLevel * 0.5)); // restarts at half of the last final level
+    this.level = this.startLevel; this.served = 0; this.need = FIRST_LEVEL_ORDERS;
+    this.golds = 0; this.powers = 0; this.pmask = 0; this.lost = 0; this.earnedRun = 0; this.shownSec = -1;
+    this.dir = 1; this.evCd = 40; this.luckT = 0; this.darkT = 0; this.soyT = 0; this.soyHits = 0; this.revCd = 25; this.helpT = 20; this.idleT = 20;
+    this.streak = 0; this.tips = 0; this.taps = 0; this.bubCd = 4; this.warnedFull = 0; this.criticPending = false; this.groups.clear(); this.evKey = '';
+    this.clearSoy(); this.hideCat(); this.evShow(''); this.refreshCrew();
     this.zen = false; this.zenT = 0; this.frenzy = 0; this.fz = 0;
     document.body.className = '';
     this.pool = 0; this.freezeT = 0; this.jam = 0; this.swapping = false;
@@ -221,7 +299,7 @@ body.paused *{animation-play-state:paused !important}`;
     for (let i = this.menu.length - 1; i > 0; i--) { const j = rnd(i + 1); [this.menu[i], this.menu[j]] = [this.menu[j], this.menu[i]]; }
     this.paused = false; $('pauseov').style.display = 'none';
     this.custEls.forEach((e) => e.classList.add('gone'));
-    this.lvUI();
+    this.lvUI(); $('lv').textContent = '0:00';
     this.belts.forEach((_, i) => { this.fillBelt(i); this.drawBelt(i); });
     this.drawPlate(); this.updScore(); this.updPowers(); this.bars();
     this.status();
@@ -234,9 +312,10 @@ body.paused *{animation-play-state:paused !important}`;
   /** Picks a sushi for the back of belt i, favouring kinds not already in that row or belt. */
   private gen(i: number): number {
     const belt = this.belts[i], depth = belt.length, last = depth ? base(belt[depth - 1]) : -2;
-    const rare = has('fit3') ? 4 : has('fit2') ? 3 : has('fit1') ? 2 : 1;
-    if (Math.random() < RAINBOW_CHANCE * rare) return RAINBOW;
-    const gold = Math.random() < GOLD_CHANCE * (has('chef4') ? 2 : 1) ? GOLD : 0;
+    const rare = (has('fit3') ? 4 : has('fit2') ? 3 : has('fit1') ? 2 : 1) * (has('chef5') ? 3 : 1) * (has('pet1') ? 1.3 : 1);
+    if (Math.random() < Math.min(0.06, RAINBOW_CHANCE * rare)) return RAINBOW;
+    const gold = Math.random() < GOLD_CHANCE * (has('chef5') ? 3 : has('chef4') ? 2 : 1) * (has('pet1') ? 1.3 : 1) ? GOLD : 0;
+    const trap = !gold && this.level >= UNLOCK.wasabi && Math.random() < Math.min(0.08, 0.02 + 0.002 * this.level) ? WASABI : 0;
     const menu = this.menu.slice(0, this.K);
     const need = this.needed();
     const bias = this.frenzy > 0 ? BELT_BIAS_FRENZY : Math.max(0.12, BELT_BIAS - 0.01 * (this.level - 1));
@@ -250,7 +329,7 @@ body.paused *{animation-play-state:paused !important}`;
       return (t === last ? REPEAT_WEIGHT : 1) / (1 + 2 * inRow + inBelt) ** 2;
     });
     let r = Math.random() * weights.reduce((a, b) => a + b, 0);
-    return (pool.find((_, k) => (r -= weights[k]) <= 0) ?? pool[pool.length - 1]) + gold;
+    return (pool.find((_, k) => (r -= weights[k]) <= 0) ?? pool[pool.length - 1]) + gold + trap;
   }
   private fillBelt(i: number): void { while (this.belts[i].length < DEPTH) this.belts[i].push(this.gen(i)); }
   /** Keeps each ordered sushi near the front of some belt; it sits deeper as levels rise. */
@@ -268,9 +347,9 @@ body.paused *{animation-play-state:paused !important}`;
 
   // ---------- coins & power-ups ----------
   private earn(n: number): void {
-    const bonus = 1 + (has('chef1') ? 0.1 : 0) + (has('hat3') ? 0.15 : 0);
-    const whole = Math.floor(n * bonus + Math.random());
-    save.coins += whole; save.earned += whole; persist();
+    const bonus = 1 + (has('chef1') ? 0.1 : 0) + (has('hat3') ? 0.15 : 0) + (has('chef5') ? 0.3 : 0) + (save.mod ? 0.4 : 0);
+    const whole = Math.floor(n * bonus * (this.luckT > 0 ? 2 : 1) + Math.random());
+    save.coins += whole; save.earned += whole; this.earnedRun += whole; persist();
   }
   private addScore(points: number): void {
     const p = Math.round(points);
@@ -280,6 +359,7 @@ body.paused *{animation-play-state:paused !important}`;
     if (n) this.earn(n);
   }
   private feel(delta: number): void {
+    if (delta < 0 && has('pet3')) delta *= 0.8;
     this.mood = Math.max(0, Math.min(100, this.mood + delta));
     this.status();
     if (this.mood <= 0 && !this.zen) this.endGame('A casa perdeu o humor!');
@@ -288,9 +368,10 @@ body.paused *{animation-play-state:paused !important}`;
     $('lives').innerHTML = ic('heart').repeat(Math.max(0, this.lives - this.misses)) + (this.misses && this.lives > 0 ? ic('broken') : '');
     $('mood').style.width = `${this.mood}%`;
   }
-  private can(p: Power): boolean { return save.stock[p] > 0 || save.coins >= POWERS[p].live; }
+  private can(p: Power): boolean { return !save.mod && (save.stock[p] > 0 || save.coins >= POWERS[p].live); }
   private pay(p: Power): void {
-    if (save.stock[p] > 0) save.stock[p]--; else save.coins -= POWERS[p].live;
+    if (save.stock[p] > 0) save.stock[p]--; else spend(POWERS[p].live);
+    save.pw[p]++; this.powers++; this.pmask |= { freeze: 1, swap: 2, clean: 4 }[p];
     persist();
   }
   private updPowers(): void {
@@ -319,18 +400,178 @@ body.paused *{animation-play-state:paused !important}`;
     }
     this.updPowers();
   }
-  private swapBelt(i: number): void {
-    this.swapping = false; this.pay('swap'); sfx('swap');
+  private swapBelt(i: number, free = false): void {
+    this.swapping = false; if (!free) this.pay('swap');
+    sfx('swap'); if (this.soy === i) this.clearSoy();
     const need = [...new Set(this.needed())];
     const missing = need.filter((t) => !this.belts.some((b, j) => j !== i && base(b[0]) === t));
     this.belts[i] = missing.length ? [missing[rnd(missing.length)]] : [];
     this.fillBelt(i); this.drawBelt(i); this.guarantee(); this.updPowers();
   }
 
+  // ---------- chef talk, tips, events, crew ----------
+  private say(key: string, force = false): void {
+    if (!save.settings.bubbles || (this.bubCd > 0 && !force)) return;
+    const pool = LINES[key]; if (!pool) return;
+    let line = pool[rnd(pool.length)];
+    if (pool.length > 1 && line === this.lastLine) line = pool[(pool.indexOf(line) + 1) % pool.length];
+    this.sayText(line, 3.4);
+  }
+  private sayText(text: string, secs: number): void {
+    this.lastLine = text; this.bubCd = secs + 7;
+    const b = this.bubEl; b.textContent = text; b.style.animationDuration = `${secs}s`;
+    b.classList.remove('on'); void b.offsetWidth; b.classList.add('on');
+  }
+  /** One-time explanation the first time a mechanic or customer type shows up. */
+  private tut(id: string): void {
+    if (save.seen.includes(id) || !TUT[id]) return;
+    save.seen.push(id); persist(); this.sayText(TUT[id], 5);
+  }
+  private egg(id: string): void { if (!save.eggs.includes(id)) { save.eggs.push(id); persist(); } }
+  private chefTap(): void {
+    if (this.over || this.paused || ++this.taps !== 10) return;
+    this.chefEl.classList.add('spin'); window.setTimeout(() => this.chefEl.classList.remove('spin'), 950);
+    sfx('level'); this.sayText('Tonto de tanto girar! Cócegas, cócegas!', 3.5); this.egg('tickle');
+  }
+  private refreshCrew(): void {
+    this.crewEl.innerHTML = (save.pet ? `<img class="pet" src="${propSprite(save.pet)}" alt="">` : '')
+      + (save.helper ? `<img class="helper" src="${propSprite(save.helper)}" alt="">` : '')
+      + `<span class="jar">${ic('coin')}<b id="jarn">${this.tips}</b></span>`;
+  }
+  private dropTip(i: number, n: number): void {
+    const r = this.custEls[i].getBoundingClientRect(), t = this.tableEl.getBoundingClientRect();
+    const d = document.createElement('div'); d.className = 'tip';
+    d.innerHTML = `${ic('coin')}<b>+${n}</b>`;
+    d.style.left = `${r.left - t.left + r.width / 2}px`; d.style.top = `${r.top - t.top + r.height / 2}px`;
+    d.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.collect(n); d.remove(); });
+    d.addEventListener('animationend', () => d.remove());
+    this.tableEl.appendChild(d); this.tut('tips');
+  }
+  private collect(n: number): void {
+    this.earn(n); this.tips += n; save.tips += n; sfx('tip');
+    const j = document.getElementById('jarn'); if (j) j.textContent = String(this.tips);
+  }
+  private evShow(html: string): void {
+    if (html === this.evKey) return;
+    this.evKey = html; this.evEl.innerHTML = html; this.evEl.style.display = html ? 'block' : 'none';
+  }
+  private eventsTick(dt: number): void {
+    if (this.zen || this.frenzy > 0) return;
+    if (this.level >= UNLOCK.reverse && (this.revCd -= dt) <= 0) {
+      this.dir = -this.dir; this.revCd = 20 + rnd(16);
+      this.banner('↺ Prato invertido!'); sfx('swap'); this.tut('reverse');
+    }
+    if (this.luckT > 0) this.luckT -= dt;
+    if (this.darkT > 0) { this.darkT -= dt; if (this.darkT <= 0) document.body.classList.remove('dark'); }
+    if (this.soy >= 0 && (this.soyT -= dt) <= 0) this.clearSoy();
+    if (this.thiefSlot >= 0) {
+      if (this.plate[this.thiefSlot] === null) this.hideCat();
+      else if ((this.thiefT -= dt) <= 0) this.theft();
+    }
+    this.evShow(this.luckT > 0 ? `${ic('coin')} Gato da sorte ×2 · ${Math.ceil(this.luckT)}s` : this.darkT > 0 ? `Apagão · ${Math.ceil(this.darkT)}s` : '');
+    if (this.luckT > 0 || this.darkT > 0 || this.soy >= 0 || this.thiefSlot >= 0) return;
+    if ((this.evCd -= dt) <= 0) this.startEvent();
+  }
+  private startEvent(): void {
+    this.evCd = Math.max(22, 55 - this.level * 1.2) * (0.7 + Math.random() * 0.6);
+    const pool: string[] = [];
+    if (this.level >= UNLOCK.luck) pool.push('luck');
+    if (this.level >= UNLOCK.soy) pool.push('soy');
+    if (this.level >= UNLOCK.thief && this.plate.some((t) => t !== null)) pool.push('thief');
+    if (this.level >= UNLOCK.dark) pool.push('dark');
+    if (!pool.length) return;
+    const e = pool[rnd(pool.length)];
+    if (e === 'luck') { this.luckT = 8; sfx('lucky'); this.tut('luck'); this.say('lucky', true); }
+    else if (e === 'soy') {
+      this.soy = rnd(NB); this.soyHits = 3; this.soyT = 14;
+      this.beltEls[this.soy].classList.add('soy'); sfx('spill'); this.tut('soy');
+    } else if (e === 'thief') {
+      const full = this.plate.map((t, k) => (t !== null ? k : -1)).filter((k) => k >= 0);
+      this.thiefSlot = full[rnd(full.length)]; this.thiefT = 3.5;
+      this.catEl.style.display = 'block'; sfx('meow'); this.tut('thief');
+    } else { this.darkT = 5; document.body.classList.add('dark'); sfx('spill'); this.tut('dark'); }
+  }
+  private wipe(): void {
+    sfx('tap');
+    if (--this.soyHits > 0) return;
+    save.wipes++; sfx('clean'); this.clearSoy();
+  }
+  private clearSoy(): void {
+    if (this.soy >= 0) this.beltEls[this.soy].classList.remove('soy');
+    this.soy = -1;
+  }
+  private theft(): void {
+    const s = this.thiefSlot; this.hideCat();
+    if (this.plate[s] === null) return;
+    this.plate[s] = null; this.drawPlate(); this.feel(-4); sfx('miss');
+    this.banner('O gato levou um prato!'); this.say('thief', true);
+  }
+  private shoo(): void {
+    if (this.thiefSlot < 0) return;
+    save.shoos++; this.hideCat(); sfx('tip'); this.earn(1);
+  }
+  private hideCat(): void { this.thiefSlot = -1; this.catEl.style.display = 'none'; }
+  private touristChange(i: number, c: Customer): void {
+    c.changed = true;
+    const o = c.items.find((x) => x.n > 0); if (!o) return;
+    let t = this.menu[rnd(this.K)];
+    if (t === o.type) t = this.menu[(this.menu.indexOf(t) + 1) % this.K];
+    o.type = t; c.left = Math.min(c.dur, c.left + 4);
+    this.drawCust(i); this.guarantee(); sfx('swap'); this.say('tourist', true);
+  }
+  /** The assistant chef does one small job on its own timer. */
+  private assist(): void {
+    const id = save.helper as keyof typeof HELP_EVERY;
+    if (!(id in HELP_EVERY)) return;
+    const live = this.cust.map((c, k) => (c ? k : -1)).filter((k) => k >= 0).sort((a, b) => this.cust[a]!.left - this.cust[b]!.left);
+    let ok = false;
+    if (id === 'helper1') {
+      const c = live.length ? this.cust[live[0]]! : null, o = c?.items.find((x) => x.n > 0);
+      if (o) { this.deliver(live[0], o, false); this.updScore(); ok = true; }
+    } else if (id === 'helper2') {
+      const need = this.needed();
+      const junk = this.plate.map((t, k) => (t !== null && !need.includes(base(t)) ? k : -1)).filter((k) => k >= 0);
+      if (junk.length) { this.plate[junk[rnd(junk.length)]] = null; this.drawPlate(); ok = true; }
+    } else if (id === 'helper3') {
+      const need = this.needed(); let best = 0, low = 99;
+      this.belts.forEach((b, k) => { const sc = b.slice(0, 2).filter((x) => need.includes(base(x))).length; if (sc < low) { low = sc; best = k; } });
+      this.swapBelt(best, true); ok = true;
+    } else if (live.length) {
+      const c = this.cust[live[0]]!; c.left = Math.min(c.dur, c.left + 8); ok = true;
+    }
+    this.helpT = ok ? HELP_EVERY[id] : 4;
+    if (!ok) return;
+    sfx('tip'); this.say('helper');
+    const el = this.crewEl.querySelector('.helper');
+    if (el) { el.classList.remove('act'); void (el as HTMLElement).offsetWidth; el.classList.add('act'); }
+  }
+  private completeExtras(i: number, c: Customer, speed: number): void {
+    save.kinds[c.kind] = (save.kinds[c.kind] ?? 0) + 1;
+    if (++this.streak % 6 === 0) this.say('streak');
+    if (c.kind === 'vip' && has('pet4')) this.earn(1);
+    if (c.kind === 'influencer') {
+      if (speed > 0.5) { this.feel(10); this.earn(2); this.say('viral', true); } else this.feel(-3);
+    }
+    if (c.kind === 'kid') { this.faceT[i] = 1.6; sfx('gold'); }
+    if (c.kind === 'inspector' && !c.bad) { save.inspOk++; this.earn(4); this.feel(8); }
+    if (c.kind === 'critic') { save.critics++; this.feel(25); this.say('critic', true); sfx('level'); }
+    if (c.group !== undefined) {
+      const g = this.groups.get(c.group);
+      if (g && ++g.done >= g.n) {
+        this.groups.delete(c.group); save.groups++;
+        this.addScore(40 * this.mult()); this.earn(3); this.say('group', true); sfx('done');
+      }
+    }
+    if (speed > 0.45 || c.kind === 'grandma') {
+      const n = Math.round((1 + (speed > 0.75 ? 1 : 0) + (c.kind === 'grandma' ? 2 : 0) + (c.kind === 'vip' ? 1 : 0)) * (has('pet2') ? 1.5 : 1));
+      this.dropTip(i, n);
+    }
+  }
+
   // ---------- drawing ----------
   private drawBelt(i: number): void {
     this.beltEls[i].innerHTML = this.belts[i]
-      .map((t) => `<div class="tile${t >= GOLD ? ' golden' : ''}" style="background:${t === RAINBOW ? '#fff' : SUSHI[base(t)].color}">${icon(t)}<small>${t === RAINBOW ? 'Arco-íris' : SUSHI[base(t)].name}</small></div>`).join('');
+      .map((t) => `<div class="tile${isGold(t) ? ' golden' : isWas(t) ? ' wasabi' : ''}" style="background:${t === RAINBOW ? '#fff' : SUSHI[base(t)].color}">${icon(t)}<small>${t === RAINBOW ? 'Arco-íris' : SUSHI[base(t)].name}</small></div>`).join('');
   }
   private drawPlate(): void {
     this.slots.forEach((s, i) => {
@@ -345,9 +586,10 @@ body.paused *{animation-play-state:paused !important}`;
   }
   private drawCust(i: number): void {
     const c = this.cust[i]; if (!c) return;
-    const tag = KINDS[c.kind].tag;
-    this.custEls[i].querySelector('.ord')!.innerHTML = (tag ? `<em>${tag}</em>` : '')
-      + c.items.filter((o) => o.n > 0).map((o) => `${icon(o.type)} ×${o.n}`).join(' ');
+    const tag = KINDS[c.kind].tag + (c.group !== undefined ? ' 👥' : '');
+    const list = c.kind === 'ninja' && !c.rev ? '<span class="qq">? ? ?</span>'
+      : c.items.filter((o) => o.n > 0).map((o) => `${icon(o.type)} ×${o.n}`).join(' ');
+    this.custEls[i].querySelector('.ord')!.innerHTML = (tag ? `<em>${tag}</em>` : '') + list;
   }
   private updScore(): void { $('sc').textContent = String(this.score); }
   private bars(): void {
@@ -359,43 +601,60 @@ body.paused *{animation-play-state:paused !important}`;
   }
 
   // ---------- rules ----------
-  private lvUI(): void { $('lv').textContent = String(this.level); this.K = Math.min(SUSHI.length, SUSHI_TYPES_START + Math.floor((this.level - 1) / 3)); }
+  private lvUI(): void { this.K = Math.min(SUSHI.length, SUSHI_TYPES_START + Math.floor((this.level - 1) / 3)); }
 
   private pickKind(): Kind {
-    if (this.level < SPECIAL_FROM_LEVEL || this.frenzy > 0 || this.zen || Math.random() >= Math.min(0.45, 0.1 + 0.01 * this.level)) return 'normal';
-    const w = { vip: save.stars - 0.7, picky: (save.stars - 1) * 0.8 + 0.3, rush: 5.3 - save.stars };
+    if (this.criticPending && !this.cust.some((c) => c?.kind === 'critic')) { this.criticPending = false; return 'critic'; }
+    if (this.level < SPECIAL_FROM_LEVEL || this.frenzy > 0 || this.zen) return 'normal';
+    const extras = (['influencer', 'kid', 'grandma', 'tourist', 'ninja', 'inspector'] as const)
+      .filter((k) => this.level >= UNLOCK[k] && !this.cust.some((c) => c?.kind === k));
+    if (extras.length && Math.random() < Math.min(0.32, 0.08 + 0.015 * (this.level - 2))) return extras[rnd(extras.length)];
+    if (Math.random() >= Math.min(0.45, 0.1 + 0.01 * this.level)) return 'normal';
+    const w = { vip: (save.stars - 0.7) * (has('pet4') ? 1.5 : 1), picky: (save.stars - 1) * 0.8 + 0.3, rush: 5.3 - save.stars };
     let r = Math.random() * (w.vip + w.picky + w.rush);
     return (['vip', 'picky', 'rush'] as const).find((k) => (r -= w[k]) <= 0) ?? 'rush';
   }
-  private spawn(i: number): void {
-    const kind = this.pickKind();
+  private spawn(i: number, group?: number): void {
+    const kind: Kind = group === undefined ? this.pickKind() : 'normal';
     const frenzy = this.frenzy > 0;
     const max = this.level >= 25 ? 4 : this.level >= 6 ? 3 : 2;
-    const n = frenzy ? 1 : 1 + rnd(max);
-    const perk = 1 + (has('chef2') ? 0.08 : 0) + (has('hat2') ? 0.05 : 0);
+    let n = frenzy ? 1 : 1 + rnd(max);
+    if (kind === 'kid') n = 1; else if (kind === 'grandma') n = Math.min(5, n + 1);
+    const perk = 1 + (has('chef2') ? 0.08 : 0) + (has('hat2') ? 0.05 : 0) + (has('pet3') ? 0.06 : 0);
     const wait = this.level <= 20 ? PATIENCE_START - (this.level - 1) * PATIENCE_PER_LEVEL
       : Math.max(PATIENCE_MIN, 23 - (this.level - 20) * 0.08);
-    const dur = Math.max(RUSH_MIN, wait * KINDS[kind].patience) * perk;
+    const dur = Math.max(RUSH_MIN, wait * KINDS[kind].patience) * perk * this.warmUp();
     const a = rnd(this.K);
-    const items = [{ type: this.menu[a], n }];
-    const mixed = !frenzy && (kind === 'picky' || Math.random() < Math.min(0.5, 0.04 * (this.level - 2)));
+    let items = [{ type: this.menu[a], n }];
+    const mixed = !frenzy && kind !== 'kid' && kind !== 'critic' && (kind === 'picky' || Math.random() < Math.min(0.5, 0.04 * (this.level - 2)));
     if (mixed) {
       const kinds = kind === 'picky' && this.level >= 30 ? 3 : 2;
       items[0].n = Math.min(n, 2);
       for (let k = 1; k < kinds; k++) items.push({ type: this.menu[(a + k) % this.K], n: 1 + rnd(this.level >= 25 ? 2 : 1) });
     }
-    this.cust[i] = { kind, look: rnd(4), items, dur, left: dur };
-    this.custEls[i].classList.remove('gone', 'vip', 'rush', 'picky');
+    if (kind === 'critic') { // three different dishes in one order
+      const order = [...Array(this.K).keys()].sort(() => Math.random() - 0.5).slice(0, 3);
+      items = order.map((k) => ({ type: this.menu[k], n: 1 }));
+      sfx('critic');
+    }
+    this.cust[i] = { kind, look: rnd(4), items, dur, left: dur, group };
+    this.custEls[i].classList.remove('gone', ...Object.keys(KINDS));
     if (kind !== 'normal') this.custEls[i].classList.add(kind);
+    if (group === undefined && kind === 'normal' && this.level >= UNLOCK.group && !this.cust[i ^ 1] && Math.random() < 0.2) {
+      const g = ++this.gid; this.groups.set(g, { n: 2, done: 0 });
+      this.cust[i]!.group = g; this.spawn(i ^ 1, g); this.tut('group');
+    }
     this.drawCust(i); this.guarantee(); this.tick(0);
+    this.tut(kind);
   }
 
   private put(t: number): boolean {
     if (this.zen && !this.free().length) this.plate[rnd(CAP)] = null;
     const f = this.free(); if (!f.length) return false;
-    // stack style: an empty plate starts at the southmost spot, then spots follow the spin direction
-    let slot = f.length === CAP ? this.slotAt(Math.PI / 2) : (this.lastPut + 1) % CAP;
-    while (this.plate[slot] !== null) slot = (slot + 1) % CAP;
+    // queue style: an empty plate starts at the southmost spot; each new dish lands right behind the previous one (against the spin)
+    const step = this.dir > 0 ? CAP - 1 : 1; // behind the previous dish, whichever way the plate spins
+    let slot = f.length === CAP ? this.slotAt(Math.PI / 2) : (this.lastPut + step) % CAP;
+    while (this.plate[slot] !== null) slot = (slot + step) % CAP;
     this.lastPut = slot;
     this.plate[slot] = t; this.fresh = slot; sfx('plop'); this.drawPlate(); return true;
   }
@@ -404,11 +663,14 @@ body.paused *{animation-play-state:paused !important}`;
     if (this.over || this.paused || !this.belts[i].length) return;
     sfx('tap');
     if (this.swapping) { this.swapBelt(i); return; }
+    if (this.soy === i) { this.wipe(); return; }
     const t = this.belts[i][0];
     if (t === RAINBOW) this.rainbow();
     else {
       if (!this.put(t)) { this.fullPlate(); return; }
-      if (!this.zen && !this.needed().includes(base(t))) this.feel(-2);
+      const wanted = this.needed().includes(base(t));
+      if (isWas(t) && !wanted) { save.wasabi++; this.tut('wasabi'); this.say('wasabi', true); sfx('miss'); this.feel(-10); }
+      else if (!this.zen && !wanted) this.feel(-2);
     }
     if (this.over) return;
     this.belts[i].shift(); this.fillBelt(i); this.drawBelt(i); this.guarantee();
@@ -467,23 +729,24 @@ body.paused *{animation-play-state:paused !important}`;
       this.plate[s] = null; any = true;
       this.eat(s, t, i);
       this.chefEl.classList.remove('cheer'); void this.chefEl.offsetWidth; this.chefEl.classList.add('cheer');
-      this.deliver(i, item, t >= GOLD);
+      this.deliver(i, item, isGold(t));
     }
     if (any) { this.drawPlate(); this.updScore(); this.updPowers(); }
     this.checkOver();
   }
 
-  private deliver(i: number, item: { n: number }, golden: boolean): void {
+  private deliver(i: number, item: { n: number; type: number }, golden: boolean): void {
     const c = this.cust[i]!, k = KINDS[c.kind];
-    item.n--;
+    item.n--; save.dex[item.type] = (save.dex[item.type] ?? 0) + 1;
     sfx(golden ? 'gold' : 'serve');
     this.faceT[i] = 0.8; this.chefExp = 'happy'; this.chefT = 0.6;
     this.addScore(POINTS_PER_PIECE * this.mult() * k.mult * (golden ? 3 : 1));
-    if (golden) { save.goldens++; this.earn(GOLD_COINS); }
+    if (golden) { save.goldens++; this.golds++; this.say('gold'); this.earn(GOLD_COINS); }
     if (c.items.some((o) => o.n > 0)) { this.drawCust(i); return; }
     const speed = c.left / c.dur;
     this.addScore((ORDER_BONUS_BASE + Math.round(speed * ORDER_BONUS_SPEED)) * this.mult() * k.mult);
     if (k.coins) this.earn(k.coins);
+    this.completeExtras(i, c, speed);
     this.cust[i] = null; this.custEls[i].classList.add('gone');
     this.cd[i] = this.frenzy > 0 ? FRENZY_RESPAWN_DELAY : RESPAWN_DELAY;
     this.orders++; save.served++; sfx('done');
@@ -491,13 +754,16 @@ body.paused *{animation-play-state:paused !important}`;
     this.orderDone();
   }
   private rainbow(): void {
-    save.rainbows++; sfx('rainbow'); this.banner('🌈 Arco-íris!');
+    save.rainbows++; sfx('rainbow'); this.say('rainbow'); this.banner('🌈 Arco-íris!');
+    let served = 0;
     for (let k = 0; k < RAINBOW_PIECES; k++) {
       const i = this.cust.map((c, j) => (c ? j : -1)).filter((j) => j >= 0)
         .sort((a, b) => this.cust[a]!.left - this.cust[b]!.left)[0];
       if (i === undefined) break;
-      this.deliver(i, this.cust[i]!.items.find((o) => o.n > 0)!, false);
+      this.deliver(i, this.cust[i]!.items.find((o) => o.n > 0)!, false); served++;
     }
+    if (!served) save.rainbowWasted++;
+    if (served === RAINBOW_PIECES) save.rainbowFull++;
     this.updScore(); this.updPowers();
   }
   private orderDone(): void {
@@ -508,6 +774,13 @@ body.paused *{animation-play-state:paused !important}`;
     if (this.zen) return;
     if (++this.served >= this.need) { if (this.level % ZEN_EVERY === 0) this.startZen(); else this.nextLevel(); }
   }
+  private levelOverlay(n: number, sub: string): void {
+    const el = $('lvlov');
+    el.innerHTML = `<small>Nível</small><b>${n}</b>${sub ? `<em>${sub}</em>` : ''}`;
+    el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+  }
+  /** A restarted run begins with extra patience that fades over its first 3 levels. */
+  private warmUp(): number { return this.startLevel > 1 ? 1 + 0.4 * Math.max(0, 1 - (this.level - this.startLevel) / 3) : 1; }
   private nextLevel(): void {
     const old = this.K; this.level++; this.served = 0; this.need = ORDERS_BASE + Math.min(2, Math.floor(this.level / 25)); this.lvUI();
     sfx('level');
@@ -515,7 +788,9 @@ body.paused *{animation-play-state:paused !important}`;
       this.lives = Math.min(LIVES + (has('life') ? 1 : 0), this.lives + 1);
       this.feel(20);
     }
-    this.banner(`Nível ${this.level}` + (this.K > old ? ' · novo sushi!' : ''));
+    this.levelOverlay(this.level, this.K > old ? 'Novo sushi!' : '');
+    if (this.level >= UNLOCK.critic && this.level % 10 === 0) this.criticPending = true;
+    this.say('level');
   }
   private startZen(): void { this.zen = true; this.zenT = ZEN_TIME; document.body.classList.add('zen'); this.banner('Bônus Zen 🌸'); }
   private endZen(): void { this.zen = false; document.body.classList.remove('zen'); this.nextLevel(); }
@@ -538,11 +813,18 @@ body.paused *{animation-play-state:paused !important}`;
     setMusic('off'); sfx('over');
     window.setTimeout(() => { if (this.over) setMusic('lobby'); }, 1900);
     const record = this.score > save.best;
-    const perf = Math.max(1, Math.min(5, 1 + (this.level - 1) * 0.45 + this.mood / 100));
+    const climbed = this.level - this.startLevel;
+    const perf = Math.max(1, Math.min(5, 1 + climbed * 0.45 + this.mood / 100));
+    if (reason === 'Prato cheio!') save.jams++;
+    if (this.secs < 30) save.quick++;
+    if (save.lastLevel >= 10 && this.level > save.lastLevel) save.beats++;
+    save.totalSecs += this.secs; save.lastLevel = this.level;
     save.stars = Math.round((save.stars * 0.7 + perf * 0.3) * 100) / 100;
     save.plays++; save.best = Math.max(save.best, this.score);
     save.longest = Math.max(save.longest, this.secs); save.maxLevel = Math.max(save.maxLevel, this.level);
-    save.runs = [...save.runs, { date: Date.now(), score: this.score, level: this.level, secs: this.secs, served: this.orders, stars: save.stars }].slice(-30);
+    save.runs = [...save.runs, { date: Date.now(), score: this.score, level: this.level, secs: this.secs, served: this.orders, stars: save.stars,
+      start: this.startLevel, earned: this.earnedRun, spent: save.spentPending, golds: this.golds, powers: this.powers, mask: this.pmask, mod: save.mod }].slice(-30);
+    save.spentPending = 0;
     const got = award(); persist();
     showResult({
       reason, record, unlocked: got, level: this.level, secs: this.secs, score: this.score, served: this.orders,
@@ -553,9 +835,16 @@ body.paused *{animation-play-state:paused !important}`;
   // ---------- loop ----------
   private update(dt: number): void {
     this.secs += dt; this.tick(dt);
+    const sec = Math.floor(this.secs);
+    if (sec !== this.shownSec) { this.shownSec = sec; $('lv').textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; }
+    this.bubCd -= dt; this.warnedFull -= dt;
+    this.eventsTick(dt);
+    if (save.helper && !this.zen && (this.helpT -= dt) <= 0) this.assist();
+    if ((this.idleT -= dt) <= 0) { this.idleT = 24 + rnd(16); this.say('idle'); }
+    if (!this.zen && this.warnedFull <= 0 && this.free().length <= 1) { this.warnedFull = 25; this.say('full'); }
     setMusic(this.zen ? 'zen' : 'game');
     if (!this.zen) setBpm((112 + Math.min(this.level, 30) * 1.4) * (this.frenzy > 0 ? 1.2 : 1));
-    this.angle += dt * (this.frenzy > 0 ? SPIN_FRENZY : SPIN) * (1 + Math.min(0.5, this.level * 0.006)); // faster plate = quicker service
+    this.angle += dt * (this.frenzy > 0 ? SPIN_FRENZY : SPIN) * (1 + Math.min(0.5, this.level * 0.006)) * this.dir; // faster plate = quicker service
     if (this.frenzy > 0) { this.frenzy -= dt; if (this.frenzy <= 0) document.body.classList.remove('fz'); }
     if (this.freezeT > 0) { this.freezeT -= dt; if (this.freezeT <= 0) document.body.classList.remove('frozen'); }
     if (this.jammed()) {
@@ -569,6 +858,10 @@ body.paused *{animation-play-state:paused !important}`;
       const c = this.cust[i];
       if (c) {
         if (!this.zen && this.frenzy <= 0 && this.freezeT <= 0) c.left -= dt;
+        const f = c.left / c.dur;
+        if (c.kind === 'ninja' && !c.rev && f < 0.45) { c.rev = true; this.drawCust(i); sfx('swap'); }
+        if (c.kind === 'tourist' && !c.changed && f < 0.6) this.touristChange(i, c);
+        if (c.kind === 'inspector' && !this.zen && this.free().length <= 2) { c.bad = true; this.feel(-1.2 * dt); }
         const b = this.custEls[i].querySelector<HTMLElement>('.bar i')!;
         b.style.width = `${Math.max(0, (c.left / c.dur) * 100)}%`;
         b.style.background = c.left / c.dur < PATIENCE_WARN_FRAC ? '#ff6b5e' : '#7bd66a';
@@ -576,6 +869,10 @@ body.paused *{animation-play-state:paused !important}`;
           this.cust[i] = null; this.custEls[i].classList.add('gone'); this.cd[i] = STRAY_RESPAWN_DELAY;
           this.chefExp = 'angry'; this.chefT = 1.2; buzz(70); sfx('miss');
           if (!this.zen) {
+            this.lost++; save.lost++; this.streak = 0; this.say('miss');
+            if (c.group !== undefined) this.groups.delete(c.group);
+            if (c.kind === 'influencer') this.feel(-12);
+            if (c.kind === 'critic') { this.lives = Math.max(0, this.lives - 1); this.feel(-30); this.say('criticFail', true); }
             if (++this.misses >= 2) { this.misses = 0; this.lives--; } // one life per two lost customers
             this.feel(-9);
             if (this.lives <= 0) this.endGame('Sem vidas!');
@@ -589,6 +886,7 @@ body.paused *{animation-play-state:paused !important}`;
   }
   private render(): void {
     const r = this.P * SLOT_RING, cx = this.P / 2;
+    if (this.thiefSlot >= 0) { const sl = this.slots[this.thiefSlot]; this.catEl.style.left = sl.style.left; this.catEl.style.top = sl.style.top; }
     this.slots.forEach((s, i) => {
       const a = this.angle + (i * Math.PI * 2) / CAP;
       s.style.left = `${cx + Math.cos(a) * r}px`; s.style.top = `${cx + Math.sin(a) * r}px`;
