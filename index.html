@@ -9,9 +9,16 @@
 </head>
 <body>
 <div id="app">
- <div class="hud"><span>Pontos <b id="sc">0</b></span><span>Nível <b id="lv">1</b></span><span>Prato <b id="cap">0/10</b></span><span id="lives"></span></div>
- <div class="bars"><div><i id="lvb"></i></div><div><i id="fzb"></i></div></div>
- <div class="mood"><i data-ic="smile"></i><div><i id="mood"></i></div></div>
+ <div class="hud">
+  <div class="stat score"><small>Pontos</small><b id="sc">0</b></div>
+  <div class="stat level"><small>Nível</small><b id="lv">1</b><div class="track"><i id="lvb"></i></div></div>
+  <div class="stat lives"><small>Vidas</small><span id="lives"></span></div>
+ </div>
+ <div class="strip">
+  <div class="meter-row"><span class="lb"><i data-ic="smile"></i>Humor</span><div class="track"><i id="mood"></i></div></div>
+  <div class="cap">Prato <b id="cap">0/10</b></div>
+ </div>
+ <div class="meter-row frenzy"><span class="lb">Frenesi</span><div class="track"><i id="fzb"></i></div></div>
  <div id="table"><div id="plate"></div></div>
  <div id="powers"><span><i data-ic="coin"></i> <b id="coins">0</b></span><button data-p="freeze"><i data-ic="snow"></i> Congelar <small></small></button><button data-p="swap"><i data-ic="swap"></i> Trocar <small></small></button><button data-p="clean"><i data-ic="sponge"></i> Limpar <small></small></button></div>
  <div id="belts"></div>
